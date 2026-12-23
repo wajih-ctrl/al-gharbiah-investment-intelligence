@@ -1,26 +1,284 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-arabic-face), var(--font-figtree), sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-figtree), sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Al Gharbiah brand palette (sampled from algharbiah.sa) */
+  --color-navy-950: #0d1220;
+  --color-navy-900: #161c2d;
+  --color-navy-800: #1f284b;
+  --color-navy-700: #2b3566;
+  --color-navy-600: #3d4a80;
+  --color-gold: #dbb357;
+  --color-gold-deep: #b8892a;
+  --color-gold-soft: #f4e8c8;
+  --color-amber-brand: #df9c01;
+  --color-mint: #ddebe9;
+  --color-mint-deep: #6f9e98;
+  --color-slate-brand: #6d758f;
+  --color-ivory: #f7f6f2;
+  --color-positive: #2f7d5b;
+  --color-negative: #b4452c;
+  --color-warning: #c98a12;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #f7f6f2;
+  --foreground: #161c2d;
+  --card: #ffffff;
+  --card-foreground: #161c2d;
+  --popover: #ffffff;
+  --popover-foreground: #161c2d;
+  --primary: #1f284b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f5;
+  --secondary-foreground: #1f284b;
+  --muted: #f1efea;
+  --muted-foreground: #6d758f;
+  --accent: #ddebe9;
+  --accent-foreground: #1f284b;
+  --destructive: #b4452c;
+  --border: #e5e2da;
+  --input: #dedbd2;
+  --ring: #dbb357;
+  --chart-1: #1f284b;
+  --chart-2: #dbb357;
+  --chart-3: #6f9e98;
+  --chart-4: #9aa1b8;
+  --chart-5: #b4452c;
+  --radius: 0.75rem;
+  --sidebar: #161c2d;
+  --sidebar-foreground: #e9ecf3;
+  --sidebar-primary: #dbb357;
+  --sidebar-primary-foreground: #161c2d;
+  --sidebar-accent: #1f284b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #dbb357;
+}
+
+.dark {
+  --background: #0d1220;
+  --foreground: #eef0f5;
+  --card: #161c2d;
+  --card-foreground: #eef0f5;
+  --popover: #161c2d;
+  --popover-foreground: #eef0f5;
+  --primary: #dbb357;
+  --primary-foreground: #161c2d;
+  --secondary: #1f284b;
+  --secondary-foreground: #eef0f5;
+  --muted: #1b2238;
+  --muted-foreground: #9aa1b8;
+  --accent: #1f284b;
+  --accent-foreground: #eef0f5;
+  --destructive: #e07a5f;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: #dbb357;
+  --chart-1: #dbb357;
+  --chart-2: #8fb8b2;
+  --chart-3: #6d7bc4;
+  --chart-4: #9aa1b8;
+  --chart-5: #e07a5f;
+  --sidebar: #0a0e1a;
+  --sidebar-foreground: #e9ecf3;
+  --sidebar-primary: #dbb357;
+  --sidebar-primary-foreground: #161c2d;
+  --sidebar-accent: #1f284b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #dbb357;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-gold) 35%, transparent);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility text-gold-gradient {
+  background: linear-gradient(180deg, #f6dfa1 0%, #dbb357 45%, #b8892a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility bg-navy-gradient {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(219 179 87 / 0.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(111 158 152 / 0.18), transparent 60%),
+    linear-gradient(160deg, #1f284b 0%, #161c2d 55%, #0d1220 100%);
+}
+
+@utility hairline {
+  background: linear-gradient(90deg, transparent, rgb(219 179 87 / 0.6), transparent);
+  height: 1px;
+}
+
+@utility glass {
+  background: rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(109 117 143 / 0.35) transparent;
+}
+
+/* Subtle architectural grid used behind hero sections */
+@utility arch-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.ai-shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgb(219 179 87 / 0.25) 50%, transparent 100%);
+  background-size: 400px 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.ai-caret::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--color-gold);
+  animation: caret 0.9s steps(1) infinite;
+}
+
+/* ---------- Print: investment report ---------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .report-page {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    break-after: page;
+    overflow: hidden;
+  }
+  .report-page:last-child {
+    break-after: auto;
+  }
+  .report-stack {
+    gap: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-root {
+    box-shadow: none !important;
+    border: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .print-break {
+    break-before: page;
+  }
+  .print-avoid {
+    break-inside: avoid;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
