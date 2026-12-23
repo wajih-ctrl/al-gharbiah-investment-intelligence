@@ -94,6 +94,50 @@ export function applyLevers(base: Assumptions, l: Levers): Assumptions {
   return a;
 }
 
+/**
+ * Converts edited values shown with the levers applied back into the values to store
+ * as detailed edits. Levers are applied on top of detailed edits (see scenarioAssumptions),
+ * so storing the inverse makes the edited field come out exactly as typed.
+ */
+export function removeLevers(o: DeepPartial<Assumptions>, l: Levers): DeepPartial<Assumptions> {
+  const out = structuredClone(o) as Record<string, Record<string, number>>;
+  const c = 1 + l.constructionCostPct / 100;
+  const inv: Record<string, Record<string, (v: number) => number>> = {
+    development: {
+      hotelCost: (v) => v / c,
+      officeCost: (v) => v / c,
+      resiCost: (v) => v / c,
+      landscapingRate: (v) => v / c,
+      podiumRate: (v) => v / c,
+      surfaceRate: (v) => v / c,
+      basementRate: (v) => v / c,
+      constructionDuration: (v) => v - l.delayMonths,
+    },
+    residential: {
+      offPlanPrice: (v) => v / (1 + l.resiPricePct / 100),
+      offPlanShare: (v) => clamp01(v - l.offPlanSharePts / 100),
+    },
+    hotel: {
+      occupancyY1: (v) => clamp01(v - l.hotelOccupancyPts / 100),
+      occupancyY2: (v) => clamp01(v - l.hotelOccupancyPts / 100),
+      occupancyY3: (v) => clamp01(v - l.hotelOccupancyPts / 100),
+      adr: (v) => v / (1 + l.hotelAdrPct / 100),
+    },
+    office: { rent: (v) => v / (1 + l.officeRentPct / 100) },
+    financing: {
+      saibor: (v) => v - l.interestBps / 10_000,
+      exitCapRate: (v) => v - l.exitCapBps / 10_000,
+    },
+  };
+  for (const g of Object.keys(out)) {
+    for (const k of Object.keys(out[g] ?? {})) {
+      const f = inv[g]?.[k];
+      if (f) out[g][k] = f(out[g][k]);
+    }
+  }
+  return out as DeepPartial<Assumptions>;
+}
+
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
 
 export function applyOverrides(a: Assumptions, o: DeepPartial<Assumptions> | undefined): Assumptions {

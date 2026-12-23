@@ -22,7 +22,8 @@ export function compute(engine: Project["engine"], a: Assumptions): ModelResult 
 }
 
 export function scenarioAssumptions(project: Project, sc: Pick<Scenario, "levers" | "overrides">): Assumptions {
-  return applyOverrides(applyLevers(project.baseAssumptions, sc.levers), sc.overrides);
+  // Detailed edits first, then levers on top: a "+10% construction" lever scales hand-edited cost rates too.
+  return applyLevers(applyOverrides(project.baseAssumptions, sc.overrides), sc.levers);
 }
 
 export function scenarioResult(project: Project, sc: Pick<Scenario, "levers" | "overrides">) {

@@ -160,6 +160,7 @@ function Builder({
   const preferred = useApp((s) => s.preferred[project.id]);
 
   const [levers, setLevers] = useState<Levers>({ ...scenario.levers });
+  const [overrides, setOverrides] = useState(scenario.overrides);
   const [name, setName] = useState(scenario.name);
   const [desc, setDesc] = useState(scenario.description);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
@@ -169,7 +170,7 @@ function Builder({
   const [calculating, setCalculating] = useState(false);
 
   const canEdit = role.canManageScenarios;
-  const draft = useMemo(() => ({ levers, overrides: scenario.overrides }), [levers, scenario.overrides]);
+  const draft = useMemo(() => ({ levers, overrides }), [levers, overrides]);
   const deferred = useDeferredValue(draft);
   const r = scenarioResult(project, draft);
   const saved = scenarioResult(project, scenario);
@@ -177,8 +178,10 @@ function Builder({
   const m = r.metrics;
   const bm = baseRes.metrics;
   const leversDirty = LEVER_DEFS.some((d) => levers[d.key] !== scenario.levers[d.key]);
-  const dirty = leversDirty || name !== scenario.name || desc !== scenario.description;
-  const overrideCount = countOverrides(scenario.overrides);
+  const overridesDirty = overrides !== scenario.overrides;
+  const dirty = leversDirty || overridesDirty || name !== scenario.name || desc !== scenario.description;
+  const overrideCount = countOverrides(overrides);
+  const atBase = LEVER_DEFS.every((d) => levers[d.key] === 0) && overrideCount === 0;
 
   const torn = useMemo(() => tornado(project, deferred), [project, deferred]);
   const attr = useMemo(() => attribution(project, deferred), [project, deferred]);
@@ -211,31 +214,34 @@ function Builder({
       setSaveAsOpen(true);
       return;
     }
-    updateScenario(scenario.id, { levers, name: name.trim() || scenario.name, description: desc });
+    updateScenario(scenario.id, { levers, overrides, name: name.trim() || scenario.name, description: desc });
     log({ kind: "scenario", what: `Saved scenario ${scenario.code} — ${name} (equity IRR ${fmtMetric(m.equityIrr, "pct")})`, projectId: project.id, scenarioId: scenario.id });
     toast.success(`Scenario ${scenario.code} saved`, { description: leverSummary(levers) });
   };
 
   const saveAsNew = () => {
-    const id = createScenario({ projectId: project.id, name: saveAsName.trim() || "New scenario", description: desc, levers, overrides: scenario.overrides });
+    const id = createScenario({ projectId: project.id, name: saveAsName.trim() || "New scenario", description: desc, levers, overrides });
     setSaveAsOpen(false);
     toast.success("Saved as a new scenario", { description: "The base case remains locked." });
     router.replace(`/projects/${project.id}/scenarios?s=${id}`, { scroll: false });
   };
 
   const duplicate = () => {
-    const id = createScenario({ projectId: project.id, name: `${name} (copy)`, description: desc, levers, overrides: structuredClone(scenario.overrides) });
+    const id = createScenario({ projectId: project.id, name: `${name} (copy)`, description: desc, levers, overrides: structuredClone(overrides) });
     toast.success("Scenario duplicated", { description: `${name} (copy)` });
     router.replace(`/projects/${project.id}/scenarios?s=${id}`, { scroll: false });
   };
 
   const reset = () => {
+    const n = countOverrides(overrides);
     setLevers({ ...ZERO_LEVERS });
-    toast("Levers reset to base values", { description: "Save to keep the change." });
+    setOverrides({});
+    toast("Reset to base case", { description: `${n ? `Levers and ${n} detailed edit${n > 1 ? "s" : ""} cleared` : "Levers cleared"} — save to keep, or discard to undo.` });
   };
 
   const discard = () => {
     setLevers({ ...scenario.levers });
+    setOverrides(scenario.overrides);
     setName(scenario.name);
     setDesc(scenario.description);
   };
@@ -331,11 +337,11 @@ function Builder({
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" onClick={reset} aria-label="Reset to base" disabled={LEVER_DEFS.every((d) => levers[d.key] === 0)}>
+                    <Button variant="outline" size="icon" onClick={reset} aria-label="Reset to base" disabled={atBase}>
                       <RotateCcw />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Reset levers to base</TooltipContent>
+                  <TooltipContent>Reset to base case (levers and detailed edits)</TooltipContent>
                 </Tooltip>
                 {!scenario.isBase && (
                   <Tooltip>

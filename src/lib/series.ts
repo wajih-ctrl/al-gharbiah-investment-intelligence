@@ -15,6 +15,9 @@ export interface AnnualCf {
   outflows: number;
   interest: number;
   fees: number;
+  /** Inflows less development cost — before interest, fees, equity and debt */
+  preFinancing: number;
+  /** After interest and bank / fund fees, before equity and debt movements */
   netPre: number;
   equity: number;
   debtDrawn: number;
@@ -40,6 +43,7 @@ export function annualCashflow(r: ModelResult): AnnualCf[] {
     outflows: a.outflows,
     interest: a.interest,
     fees: a.fundManagement + a.fundStructuring + a.bankFee,
+    preFinancing: a.inflows + a.outflows,
     netPre: a.netPreFinancing,
     equity: a.equity,
     debtDrawn: a.debtRaised,

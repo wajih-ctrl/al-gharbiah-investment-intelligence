@@ -80,7 +80,7 @@ export function AnnualCashflowChart({ r, className }: { r: ModelResult; classNam
   const data = annualCashflow(r).map((a) => ({ ...a, costs: a.outflows, cumNet: 0 }));
   let run = 0;
   for (const d of data) {
-    run += d.netPre;
+    run += d.preFinancing;
     d.cumNet = run;
   }
   const config = {
@@ -90,7 +90,7 @@ export function AnnualCashflowChart({ r, className }: { r: ModelResult; classNam
     land: { label: "Land", color: C.slate },
     construction: { label: "Construction", color: C.navy },
     soft: { label: "Soft costs & DMF", color: C.navy2 },
-    cumNet: { label: "Cumulative net (pre-finance)", color: C.terra },
+    cumNet: { label: "Cumulative net before financing", color: C.terra },
   } satisfies ChartConfig;
   return (
     <ChartContainer config={config} className={cn("aspect-auto h-[300px] w-full", className)}>

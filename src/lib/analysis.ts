@@ -91,20 +91,21 @@ export interface AttributionStep {
 /** Sequential attribution of equity-IRR change from base to scenario. */
 export function attribution(project: Project, sc: Sc): { base: number; final: number; steps: AttributionStep[] } {
   const baseIrr = scenarioResult(project, { levers: { ...sc.levers, ...zero() }, overrides: {} }).metrics.equityIrr;
-  let current: Sc = { levers: zero(), overrides: {} };
+  // Same order as scenarioAssumptions: detailed edits first, then each lever on top.
+  let current: Sc = { levers: zero(), overrides: sc.overrides };
   let prev = baseIrr;
   const steps: AttributionStep[] = [];
+  const hasOverrides = Object.values(sc.overrides ?? {}).some((g) => g && Object.keys(g).length);
+  if (hasOverrides) {
+    const v = scenarioResult(project, current).metrics.equityIrr;
+    steps.push({ label: "Detailed assumption edits", delta: v - prev });
+    prev = v;
+  }
   for (const d of LEVER_DEFS) {
     if (!sc.levers[d.key]) continue;
     current = { ...current, levers: { ...current.levers, [d.key]: sc.levers[d.key] } };
     const v = scenarioResult(project, current).metrics.equityIrr;
     steps.push({ label: d.label, delta: v - prev });
-    prev = v;
-  }
-  const hasOverrides = Object.values(sc.overrides ?? {}).some((g) => g && Object.keys(g).length);
-  if (hasOverrides) {
-    const v = scenarioResult(project, sc).metrics.equityIrr;
-    steps.push({ label: "Detailed assumption edits", delta: v - prev });
     prev = v;
   }
   return { base: baseIrr, final: prev, steps };

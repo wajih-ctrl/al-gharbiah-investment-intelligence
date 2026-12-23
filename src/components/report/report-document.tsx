@@ -296,20 +296,23 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
               </tr>
             </thead>
             <tbody>
-              {[
-                ["Inflows", "inflows"],
-                ["Development cost", "outflows"],
-                ["Net before financing", "netPreFinancing"],
-                ["Debt drawn", "debtRaised"],
-                ["Debt repaid", "debtRepaid"],
-                ["Interest", "interest"],
-                ["Distributions", "dividends"],
-                ["Debt balance (YE)", "debtBalance"],
-              ].map(([label, key]) => (
-                <tr key={key} className="border-b border-[#efece4]">
+              {(
+                [
+                  ["Inflows", (y) => y.inflows],
+                  ["Development cost", (y) => y.outflows],
+                  ["Net before financing", (y) => y.inflows + y.outflows],
+                  ["Interest & fees", (y) => y.interest + y.fundManagement + y.fundStructuring + y.bankFee],
+                  ["Net after interest & fees", (y) => y.netPreFinancing],
+                  ["Debt drawn", (y) => y.debtRaised],
+                  ["Debt repaid", (y) => y.debtRepaid],
+                  ["Distributions", (y) => y.dividends],
+                  ["Debt balance (YE)", (y) => y.debtBalance],
+                ] as [string, (y: (typeof years)[number]) => number][]
+              ).map(([label, get]) => (
+                <tr key={label} className="border-b border-[#efece4]">
                   <td className="py-1">{label}</td>
                   {years.map((y) => {
-                    const v = (y[key] as number) / 1e6;
+                    const v = get(y) / 1e6;
                     return (
                       <td key={y.year} className="py-1 text-right tabular">
                         {Math.abs(v) < 0.05 ? "–" : v < 0 ? `(${Math.abs(v).toFixed(0)})` : v.toFixed(0)}

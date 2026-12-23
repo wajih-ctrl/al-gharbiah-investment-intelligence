@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { AssumptionGroup, Assumptions } from "@/lib/engine/types";
 import { FIELDS, GROUPS, OUTPUTS, getValue, type FieldDef } from "@/lib/fields";
 import { fieldDisplay, fromInput, inputSuffix, toInput } from "@/lib/format";
-import { applyOverrides, countOverrides, type DeepPartial } from "@/lib/levers";
+import { activeLevers, applyOverrides, countOverrides, removeLevers, ZERO_LEVERS, type DeepPartial } from "@/lib/levers";
 import { COMPARE_ROWS, fmtMetric, METRICS, type MetricKey } from "@/lib/metrics";
 import { canEditGroup } from "@/lib/roles";
 import { compute, scenarioAssumptions } from "@/lib/results";
@@ -51,6 +51,7 @@ function ModelPage() {
   const [impactOpen, setImpactOpen] = useState(false);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
   const [draftFor, setDraftFor] = useState<string | undefined>(active?.id);
 
   // discard drafts when the active scenario changes
@@ -98,7 +99,7 @@ function ModelPage() {
       setSaveAsOpen(true);
       return;
     }
-    updateScenario(active.id, { overrides: merge(active.overrides, draft) });
+    updateScenario(active.id, { overrides: merge(active.overrides, removeLevers(draft, active.levers) as Draft) });
     log({ kind: "assumption", what: `Saved ${dirty} assumption change${dirty > 1 ? "s" : ""} to ${active.code} — ${active.name}`, projectId: project.id, scenarioId: active.id });
     toast.success(`Saved to Scenario ${active.code}`, { description: `${dirty} assumption change${dirty > 1 ? "s" : ""} · Equity IRR now ${fmtMetric(draftRes.metrics.equityIrr, "pct")}` });
     setDraft({});
@@ -111,7 +112,7 @@ function ModelPage() {
       name: saveName.trim() || "Revised assumptions",
       description: `Detailed assumption edits on top of ${active.code} — ${active.name}.`,
       levers: { ...active.levers },
-      overrides: merge(active.overrides, draft),
+      overrides: merge(active.overrides, removeLevers(draft, active.levers) as Draft),
     });
     toast.success("Saved as a new scenario", { description: "The base case stays locked as the reference." });
     setSaveAsOpen(false);
@@ -125,11 +126,13 @@ function ModelPage() {
     toast("Unsaved changes discarded");
   };
 
+  const leverCount = activeLevers(active.levers).length;
   const clearSaved = () => {
-    updateScenario(active.id, { overrides: {} });
+    updateScenario(active.id, { overrides: {}, levers: { ...ZERO_LEVERS } });
     setDraft({});
-    log({ kind: "assumption", what: `Reset detailed assumptions of ${active.code} to base values`, projectId: project.id, scenarioId: active.id });
-    toast.success(`Scenario ${active.code} assumptions reset`, { description: "Lever changes are kept; detailed edits removed." });
+    setResetOpen(false);
+    log({ kind: "assumption", what: `Reset ${active.code} — ${active.name} to base case values`, projectId: project.id, scenarioId: active.id });
+    toast.success(`Scenario ${active.code} reset to base`, { description: `Equity IRR back to ${fmtMetric(compute(project.engine, project.baseAssumptions).metrics.equityIrr, "pct")}.` });
   };
 
   const railKeys: MetricKey[] = ["equityIrr", "projectIrr", "npv", "moic", "totalDevelopmentCost", "peakDebt", "paybackMonth"];
@@ -164,8 +167,8 @@ function ModelPage() {
             </>
           ) : (
             <>
-              {savedEdits > 0 && !active.isBase && (
-                <Button variant="outline" onClick={clearSaved}>
+              {(savedEdits > 0 || leverCount > 0) && !active.isBase && role.canManageScenarios && (
+                <Button variant="outline" onClick={() => setResetOpen(true)}>
                   <RotateCcw /> Reset to base values
                 </Button>
               )}
@@ -420,6 +423,26 @@ function ModelPage() {
       </Sheet>
 
       {/* Save as new scenario */}
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Scenario {active.code} to the base case?</DialogTitle>
+            <DialogDescription>
+              This removes {savedEdits > 0 ? `${savedEdits} detailed assumption edit${savedEdits > 1 ? "s" : ""}` : "no detailed edits"}
+              {leverCount > 0 ? ` and ${leverCount} lever adjustment${leverCount > 1 ? "s" : ""}` : ""}, so “{active.name}” matches the workbook base case. Duplicate the scenario first if you want to keep a copy.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={clearSaved}>
+              <RotateCcw /> Reset to base
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={saveAsOpen} onOpenChange={setSaveAsOpen}>
         <DialogContent>
           <DialogHeader>
