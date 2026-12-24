@@ -100,7 +100,7 @@ export default function CashflowPage() {
 
       <Panel title="Cash flow profile" badge={<Provenance kind="calculated" />} bodyClassName="pt-3">
         <Tabs defaultValue="annual">
-          <TabsList>
+          <TabsList className="h-auto max-w-full flex-wrap">
             <TabsTrigger value="annual">Annual project cash flow</TabsTrigger>
             <TabsTrigger value="debt">Debt & investor position (monthly)</TabsTrigger>
           </TabsList>

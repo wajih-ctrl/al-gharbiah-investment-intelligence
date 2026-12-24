@@ -69,7 +69,7 @@ export default function RoleSelection() {
             {[
               { k: "16.84%", v: "Equity IRR · base case" },
               { k: "26 / 26", v: "Outputs match workbook" },
-              { k: "85", v: "Months modelled live" },
+              { k: "85", v: "Monthly periods · Month 0 + 84 months" },
             ].map((s) => (
               <div key={s.v} className="rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm">
                 <div className="text-[22px] font-semibold text-gold-gradient tabular">{s.k}</div>

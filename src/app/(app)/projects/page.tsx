@@ -62,7 +62,7 @@ export default function ProjectsPage() {
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects or cities" className="h-9 pl-9" />
         </div>
-        <ToggleGroup type="single" value={type} onValueChange={(v) => v && setType(v as typeof type)} variant="outline" size="sm">
+        <ToggleGroup type="single" value={type} onValueChange={(v) => v && setType(v as typeof type)} variant="outline" size="sm" className="max-w-full overflow-x-auto">
           {TYPES.map((t) => (
             <ToggleGroupItem key={t} value={t} className="px-3">
               {t}

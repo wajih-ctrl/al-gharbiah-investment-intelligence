@@ -4,7 +4,7 @@ import NumberFlow from "@number-flow/react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { fmtDelta, METRICS, tone, type MetricFormat, type MetricKey } from "@/lib/metrics";
+import { emptyMetric, fmtDelta, METRICS, tone, type MetricFormat, type MetricKey } from "@/lib/metrics";
 import type { ModelMetrics } from "@/lib/engine/types";
 import { cn } from "@/lib/utils";
 import { usePageEngine } from "./use-engine";
@@ -17,7 +17,7 @@ const glossFor = (label: string) =>
 
 /** Animated metric value. */
 export function MetricValue({ value, format, className, digits }: { value: number; format: MetricFormat; className?: string; digits?: number }) {
-  if (!isFinite(value)) return <span className={cn("tabular", className)}>—</span>;
+  if (!isFinite(value)) return <span className={cn("tabular", className)} title={format === "pct" ? "Not meaningful: investors do not recover their equity in this case" : format === "month" ? "Investors do not recover their equity within the hold period" : undefined}>{emptyMetric(format)}</span>;
   const common = { className: cn("tabular", className), willChange: true } as const;
   switch (format) {
     case "pct":

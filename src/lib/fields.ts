@@ -61,7 +61,7 @@ export const FIELDS: FieldDef[] = [
   { group: "residential", key: "offPlanEscY3", label: "Off-plan escalation 2030", section: "Pricing", format: "pct", step: 0.01, min: -0.1, max: 0.2, cell: "G325" },
   { group: "residential", key: "postDevPremium", label: "Completed-unit premium", section: "Pricing", format: "pct", step: 0.005, min: -0.1, max: 0.4, cell: "E365", help: "Uplift of the 2031 completed-unit price over the final off-plan price." },
   { group: "residential", key: "postDevEscalation", label: "Post-completion escalation", section: "Pricing", format: "pct", step: 0.01, min: -0.1, max: 0.2, cell: "F365" },
-  { group: "residential", key: "postDevYear1Share", label: "Completed units sold in year 1", section: "Sales strategy", format: "pct", step: 0.05, min: 0, max: 1, cell: "E363" },
+  { group: "residential", key: "postDevYear1Share", label: "Completed units sold in year 1", section: "Sales strategy", format: "pct", step: 0.05, min: 0, max: 1, cell: "E363", cornicheOnly: true },
   { group: "residential", key: "commissionPct", label: "Sales commission", section: "Selling costs", format: "pct", step: 0.0025, min: 0, max: 0.06, cell: "E225" },
   { group: "residential", key: "escrowRetentionPct", label: "Escrow retention (released after DLP)", section: "Selling costs", format: "pct", step: 0.01, min: 0, max: 0.2, cell: "E318", cornicheOnly: true },
 

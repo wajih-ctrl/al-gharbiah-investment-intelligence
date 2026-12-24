@@ -94,7 +94,9 @@ export function CreateScenarioDialog() {
                 const hotel = t.levers.hotelOccupancyPts !== 0 || t.levers.hotelAdrPct !== 0;
                 const office = t.levers.officeRentPct !== 0;
                 const exit = t.levers.exitCapBps !== 0;
-                return (!hotel || a.hotel.keys > 0) && (!office || a.office.nla > 0) && (!exit || a.hotel.keys > 0 || a.office.nla > 0);
+                const resi = t.levers.resiPricePct !== 0 || t.levers.offPlanSharePts !== 0;
+                const hasResi = a.development.gfa > 0 && 1 - a.development.hotelShare - a.development.officeShare > 1e-6;
+                return (!hotel || a.hotel.keys > 0) && (!office || a.office.nla > 0) && (!exit || a.hotel.keys > 0 || a.office.nla > 0) && (!resi || hasResi);
               }).map((t) => (
                 <button
                   key={t.id}

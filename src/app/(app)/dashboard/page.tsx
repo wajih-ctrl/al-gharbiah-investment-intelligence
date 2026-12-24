@@ -108,11 +108,11 @@ export default function Dashboard() {
               { k: "Projected revenue", v: sar(totalRevenue, { unit: "bn" }), s: "Base case · sales, ops & exit" },
               { k: "Expected profit", v: sar(totalProfit, { unit: "bn" }), s: "Base case · net to investors" },
               { k: "Equity committed", v: sar(totalEquity, { unit: "bn" }), s: "Base case · land + cash" },
-              { k: "Al Corniche equity IRR", v: pct(fm.equityIrr, 2), s: focus.isBase ? "Base case" : `${basis} · ${focus.code} ${focus.name}` },
+              { k: "Al Corniche IRR", v: pct(fm.equityIrr, 2), s: focus.isBase ? "Base case" : `${basis} · ${focus.code} ${focus.name}` },
             ].map((x) => (
               <div key={x.k} className="rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 backdrop-blur-sm">
                 <div className="truncate text-[10px] tracking-wide text-white/50 uppercase"><Glossed text={x.k} /></div>
-                <div className="mt-1 text-[21px] font-semibold text-gold tabular">{x.v}</div>
+                <div className="mt-1 text-[18px] font-semibold whitespace-nowrap text-gold tabular 2xl:text-[21px]">{x.v}</div>
                 <div className="truncate text-[11px] text-white/45">{x.s}</div>
               </div>
             ))}

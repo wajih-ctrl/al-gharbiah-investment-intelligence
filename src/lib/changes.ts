@@ -57,7 +57,7 @@ export function irrelevantMetric(project: Project, key: string) {
 }
 
 /** Fields shown for a project: hides inputs for components the project does not have. */
-export function relevantFields(project: Project) {
+export function relevantFields(project: Project): FieldDef[] {
   const a = project.baseAssumptions;
   const hasHotel = a.hotel.keys > 0;
   const hasOffice = a.office.nla > 0;
@@ -71,7 +71,30 @@ export function relevantFields(project: Project) {
     if (f.key === "officeCost") return hasOffice;
     if (f.key === "resiCost") return hasResi;
     return true;
-  });
+  }).map((f) => localizeField(f, project));
+}
+
+/** Year-specific labels and workbook notes only make sense for Al Corniche; allowed ranges must contain each project's own base value. */
+const GENERIC_LABELS: Record<string, string> = {
+  "residential.offPlanPrice": "Off-plan price (launch year)",
+  "residential.offPlanEscY2": "Off-plan escalation, year 2",
+  "residential.offPlanEscY3": "Off-plan escalation, year 3",
+  "hotel.adr": "Average daily rate (opening year)",
+};
+function localizeField(f: FieldDef, project: Project): FieldDef {
+  const v = getValue(project.baseAssumptions, f);
+  const min = Number.isFinite(v) && v < f.min ? (v >= 0 ? v * 0.5 : v * 2) : f.min;
+  const max = Number.isFinite(v) && v > f.max ? v * 2 : f.max;
+  if (project.engine === "corniche") return min === f.min && max === f.max ? f : { ...f, min, max };
+  return {
+    ...f,
+    min,
+    max,
+    label: GENERIC_LABELS[`${f.group}.${f.key}`] ?? f.label.replace(/\s*\(?\b20\d\d(?:[–-]\d{2,4})?\)?/g, "").trim(),
+    // Workbook notes quote Al Corniche quantities; keep only generic explanations.
+    help: f.help && !/\d/.test(f.help) ? f.help : undefined,
+    cell: undefined,
+  };
 }
 
 export function fieldChanges(project: Project, sc: Sc): FieldChange[] {

@@ -1,13 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RankBars } from "@/components/charts/viz";
 import { Rich } from "@/components/ai/answer-view";
 import { BRAND_IMAGES, type Project, type Scenario } from "@/lib/data/projects";
 import { riskRegister, tornado } from "@/lib/analysis";
 import { fieldDisplay, num, pct, sar } from "@/lib/format";
 import { ask, leverSummary } from "@/lib/insights";
-import { drivers as driversOf, fieldChanges } from "@/lib/changes";
+import { drivers as driversOf, fieldChanges, irrelevantMetric } from "@/lib/changes";
+import type { MetricKey } from "@/lib/metrics";
+
+/** Metrics shown when several scenarios share one A4 page. */
+const REPORT_KEYS: MetricKey[] = ["equityIrr", "projectIrr", "npv", "moic", "roi", "paybackMonth", "totalSalesRevenue", "totalNoi", "terminalValue", "netProfit", "totalDevelopmentCost", "peakDebt", "loanToCost", "totalInterest", "incentive"];
 import { COMPARE_ROWS, fmtDelta, fmtMetric, METRICS } from "@/lib/metrics";
 import { baseResult, scenarioAssumptions, scenarioResult } from "@/lib/results";
 import { costBuildUp } from "@/lib/series";
@@ -37,7 +41,7 @@ export interface ReportConfig {
 
 function Page({ children, className, n, total, title }: { children: ReactNode; className?: string; n: number; total: number; title: string }) {
   return (
-    <div className={cn("report-page relative mx-auto flex w-full max-w-[794px] flex-col bg-white text-[#1b2238] shadow-[0_20px_60px_-30px_rgba(22,28,45,0.5)] ring-1 ring-black/5", className)} style={{ aspectRatio: "210 / 297" }}>
+    <div className={cn("report-page relative mx-auto flex w-[794px] shrink-0 flex-col bg-white text-[#1b2238] shadow-[0_20px_60px_-30px_rgba(22,28,45,0.5)] ring-1 ring-black/5", className)} style={{ aspectRatio: "210 / 297" }}>
       <div className="flex-1 px-[52px] pt-[44px] pb-6">{children}</div>
       <div className="flex items-center justify-between border-t border-[#e8e4da] px-[52px] py-3 text-[9px] tracking-wide text-[#6d758f] uppercase">
         <span>Al Gharbiah · {title}</span>
@@ -86,7 +90,7 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
 
   // Cover
   pages.push(
-    <div key="cover" className="report-page relative mx-auto flex w-full max-w-[794px] flex-col overflow-hidden bg-[#161c2d] text-white shadow-[0_20px_60px_-30px_rgba(22,28,45,0.5)]" style={{ aspectRatio: "210 / 297" }}>
+    <div key="cover" className="report-page relative mx-auto flex w-[794px] shrink-0 flex-col overflow-hidden bg-[#161c2d] text-white shadow-[0_20px_60px_-30px_rgba(22,28,45,0.5)]" style={{ aspectRatio: "210 / 297" }}>
       <img src={project.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" />
       <div className="absolute inset-0 bg-gradient-to-b from-[#0d1220]/70 via-[#161c2d]/70 to-[#0d1220]" />
       <div className="relative flex flex-1 flex-col px-[56px] py-[52px]">
@@ -225,6 +229,7 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
       node: (
         <>
           <H kicker="03 · Returns & scenarios">{compare.length > 1 ? `Scenario ${sc.code} against ${compare.length - 1} alternative${compare.length > 2 ? "s" : ""}` : "Key financial metrics"}</H>
+          <div className="overflow-x-auto">
           <table className="w-full text-[10.5px]">
             <thead>
               <tr className="border-b-2 border-[#161c2d] text-[9px] tracking-[0.1em] text-[#6d758f] uppercase">
@@ -239,7 +244,8 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
             </thead>
             <tbody>
               {COMPARE_ROWS.flatMap((g) => g.keys)
-                .filter((k) => has("comparison") || ["equityIrr", "projectIrr", "npv", "moic", "paybackMonth", "totalDevelopmentCost", "peakDebt", "netProfit"].includes(k))
+                .filter((k) => !irrelevantMetric(project, k))
+                .filter((k) => (has("comparison") && compare.length <= 2) || REPORT_KEYS.includes(k))
                 .map((k) => (
                   <tr key={k} className="border-b border-[#efece4]">
                     <td className="py-1">{METRICS[k].label}</td>
@@ -247,7 +253,7 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
                       const v = cmpRes[s.id].metrics[k];
                       const d = v - m[k];
                       return (
-                        <td key={s.id} className="py-1 text-right tabular">
+                        <td key={s.id} className="py-1 text-right tabular sm:whitespace-nowrap">
                           <span className={cn(i === 0 && "font-semibold")}>{fmtMetric(v, METRICS[k].format)}</span>
                           {i > 0 && Math.abs(d) > 1e-6 && <span className={cn("ml-1 text-[8.5px]", (d >= 0) === METRICS[k].up ? "text-[#2f7d5b]" : "text-[#b4452c]")}>{fmtDelta(d, METRICS[k].format)}</span>}
                         </td>
@@ -257,8 +263,9 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
                 ))}
             </tbody>
           </table>
+          </div>
           {compare.length > 1 && (
-            <div className="mt-5">
+            <div className="mt-4">
               <div className="mb-2 text-[10px] font-bold tracking-[0.16em] text-[#b8892a] uppercase">Equity IRR ranking</div>
               <RankBars
                 format="pct"
@@ -559,5 +566,27 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
     ),
   );
 
-  return <div className="report-stack flex flex-col gap-8">{pages}</div>;
+  return <FitStack>{pages}</FitStack>;
+}
+
+/** A4 pages keep their true 794px width (so layout matches print); on narrower screens the stack is zoomed down to fit. */
+function FitStack({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host) return;
+    const ro = new ResizeObserver(() => {
+      const cs = getComputedStyle(host);
+      const inner = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      setZoom(Math.min(1, inner / 794));
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="report-stack flex flex-col gap-8" style={{ zoom }}>
+      {children}
+    </div>
+  );
 }

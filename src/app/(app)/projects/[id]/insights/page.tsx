@@ -28,7 +28,7 @@ import { Provenance } from "@/components/kit/provenance";
 import { useProjectPage } from "@/components/project/use-project";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ask, route, SUGGESTED, type Answer, type AskParams, type IntentId } from "@/lib/insights";
+import { ask, route, SUGGESTED, suggestedFor, type Answer, type AskParams, type IntentId } from "@/lib/insights";
 import { ZERO_LEVERS } from "@/lib/levers";
 import { useApp } from "@/lib/store";
 import { useUi, type ChatMsg } from "@/lib/ui";
@@ -170,7 +170,7 @@ function InsightsPage() {
           <div className="rounded-2xl border bg-card p-3">
             <div className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Suggested questions</div>
             <div className="space-y-0.5">
-              {SUGGESTED.map((s) => {
+              {suggestedFor(project, scenarios.length).map((s) => {
                 const Icon = ICON[s.intent] ?? Lightbulb;
                 return (
                   <button
@@ -204,7 +204,7 @@ function InsightsPage() {
                   .
                 </p>
                 <div className="mx-auto mt-7 grid max-w-2xl gap-3 sm:grid-cols-2">
-                  {SUGGESTED.slice(0, 4).map((s) => {
+                  {suggestedFor(project, scenarios.length).slice(0, 4).map((s) => {
                     const Icon = ICON[s.intent] ?? Lightbulb;
                     return (
                       <button

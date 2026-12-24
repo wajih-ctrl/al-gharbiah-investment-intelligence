@@ -3,7 +3,7 @@
 import { BadgeCheck, CirclePlus, FileText, FolderKanban, Sparkles, UserCog, Waypoints } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command";
-import { SUGGESTED } from "@/lib/insights";
+import { suggestedFor } from "@/lib/insights";
 import { ROLES } from "@/lib/roles";
 import { useApp } from "@/lib/store";
 import { useUi } from "@/lib/ui";
@@ -31,7 +31,7 @@ export function CommandPalette() {
         <CommandList className="max-h-[60vh]">
           <CommandEmpty>No results. Try “IRR drivers” or “scenario B”.</CommandEmpty>
           <CommandGroup heading="Ask the AI analyst">
-            {SUGGESTED.slice(0, 6).map((s) => (
+            {project && suggestedFor(project).slice(0, 6).map((s) => (
               <CommandItem key={s.label} value={`ask ${s.label}`} onSelect={() => go(`/projects/${project.id}/insights?ask=${s.intent}${s.params?.pct !== undefined ? `&pct=${s.params.pct}` : ""}`)}>
                 <Sparkles className="text-gold-deep" />
                 {s.label}

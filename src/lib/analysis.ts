@@ -2,7 +2,7 @@ import type { Project, Scenario } from "./data/projects";
 import type { ModelResult } from "./engine/types";
 import { LEVER_BY_KEY, type LeverKey, type Levers } from "./levers";
 import { scenarioResult } from "./results";
-import { drivers } from "./changes";
+import { componentsOf, drivers } from "./changes";
 import { unitWords } from "./data/projects";
 import { pct, sar } from "./format";
 
@@ -41,6 +41,7 @@ export function tornado(project: Project, sc: Sc): TornadoRow[] {
   const rows = SHOCKS.filter((s) => {
     if (project.baseAssumptions.hotel.keys <= 0 && (s.key === "hotelAdrPct" || s.key === "hotelOccupancyPts")) return false;
     if (project.baseAssumptions.office.nla <= 0 && s.key === "officeRentPct") return false;
+    if (!componentsOf(project).hasResi && (s.key === "resiPricePct" || s.key === "offPlanSharePts")) return false;
     if (project.baseAssumptions.hotel.keys <= 0 && project.baseAssumptions.office.nla <= 0 && s.key === "exitCapBps") return false;
     return true;
   }).map((s) => {
@@ -112,59 +113,85 @@ export interface Risk {
 
 export function riskRegister(r: ModelResult, base: ModelResult, project: Project): Risk[] {
   const m = r.metrics;
+  const a = project.baseAssumptions;
+  const comp = componentsOf(project);
   const risks: Risk[] = [];
   const resiShare = m.netSalesCollections / Math.max(1, m.totalInflows);
   const postShare = m.postDevRevenue / Math.max(1, m.totalSalesRevenue);
   const tvShare = m.terminalValue / Math.max(1, m.totalInflows);
+  const yearsWhere = (series: number[]) => {
+    const ys = [...new Set(series.map((v, i) => (Math.abs(v) > 1 ? r.dates[i]?.getFullYear() : undefined)).filter((y): y is number => !!y))];
+    return ys.length ? (ys.length === 1 ? String(ys[0]) : `${ys[0]}–${String(ys.at(-1)).slice(-2)}`) : "";
+  };
+  const lastDebtIdx = r.monthly.debtBalance.reduce((last, v, i) => (v > 1 ? i : last), -1);
+  const debtFreeYear = lastDebtIdx >= 0 ? r.dates[Math.min(lastDebtIdx + 1, r.dates.length - 1)]?.getFullYear() : undefined;
   const push = (x: Omit<Risk, "score" | "severity">) => {
     const score = x.likelihood * x.impact;
     risks.push({ ...x, score, severity: score >= 15 ? "High" : score >= 8 ? "Medium" : "Low" });
   };
+  // The costliest building type per sqm, for value-engineering advice
+  const rates = [comp.hasHotel && { k: "hotel", v: a.development.hotelCost }, comp.hasOffice && { k: "offices", v: a.development.officeCost }, comp.hasResi && { k: unitWords(project).many, v: a.development.resiCost }].filter(Boolean) as { k: string; v: number }[];
+  const costliest = rates.sort((x, y) => y.v - x.v)[0];
 
-  push({
-    id: "market",
-    title: "Residential sales concentration",
-    category: "Market",
-    likelihood: postShare > 0.55 ? 4 : 3,
-    impact: 5,
-    evidence: `${pct(resiShare, 0)} of project inflows come from ${unitWords(project).many} sales; ${pct(postShare, 0)} of sales value is realised only after completion (2031–32).`,
-    mitigation: "Phase launches and pre-sell more units, or secure bulk / institutional buyers ahead of completion.",
-  });
+  if (comp.hasResi) {
+    const postYears = yearsWhere(r.monthly.postDevSales);
+    push({
+      id: "market",
+      title: "Residential sales concentration",
+      category: "Market",
+      likelihood: postShare > 0.55 ? 4 : 3,
+      impact: resiShare > 0.5 ? 5 : 4,
+      evidence: `${pct(resiShare, 0)} of project inflows come from ${unitWords(project).many} sales; ${pct(postShare, 0)} of sales value is realised only after completion${postYears ? ` (${postYears})` : ""}.`,
+      mitigation: "Phase launches and pre-sell more units, or secure bulk / institutional buyers ahead of completion.",
+    });
+  }
   push({
     id: "cost",
     title: "Construction cost overrun",
     category: "Construction",
     likelihood: 3,
     impact: 4,
-    evidence: `Hard cost ${sar(m.hardCost)}; every +10% on hard costs adds ≈${sar(m.hardCost * 0.1 * 1.3)} including soft costs & DMF, funded by debt.`,
-    mitigation: "Fix-price (lump-sum) contracts for the core & shell, value engineering of the hotel (SAR 17.7k/sqm).",
+    evidence: `Hard cost ${sar(m.hardCost)}; every +10% on hard costs adds ≈${sar(m.hardCost * 0.1 * 1.3)} including soft costs & DMF${m.peakDebt > 1 ? ", funded by debt" : ""}.`,
+    mitigation: `Fix-price (lump-sum) contracts for the core & shell${costliest ? `, value engineering of the ${costliest.k} (SAR ${(costliest.v / 1000).toFixed(1)}k/sqm, the highest rate)` : ""}.`,
   });
-  push({
-    id: "funding",
-    title: "Debt funding peak & refinancing",
-    category: "Financing",
-    likelihood: m.loanToCost > 0.45 ? 4 : 3,
-    impact: m.peakDebt > 600e6 ? 4 : 3,
-    evidence: `Peak debt ${sar(m.peakDebt)} (LTC ${pct(m.loanToCost)}); interest of ${sar(m.totalInterest)} is largely capitalised during construction.`,
-    mitigation: "Agree committed facility headroom of 10–15% and hedge part of the SAIBOR exposure.",
-  });
-  push({
-    id: "rate",
-    title: "Interest-rate sensitivity",
-    category: "Financing",
-    likelihood: 3,
-    impact: 2,
-    evidence: `Borrowing at ${pct(project.baseAssumptions.financing.saibor + project.baseAssumptions.financing.margin, 2)} floating; +200 bps reduces equity IRR by under 1 pt because debt is repaid by 2032.`,
-    mitigation: "Interest-rate swap or cap on 50% of the expected peak balance.",
-  });
-  if (project.baseAssumptions.hotel.keys > 0) {
+  if (m.peakDebt > 1) {
+    push({
+      id: "funding",
+      title: "Debt funding peak & refinancing",
+      category: "Financing",
+      likelihood: m.loanToCost > 0.45 ? 4 : 3,
+      impact: m.peakDebt > 600e6 ? 4 : 3,
+      evidence: `Peak debt ${sar(m.peakDebt)} (LTC ${pct(m.loanToCost)}); interest of ${sar(m.totalInterest)} is largely capitalised during construction.`,
+      mitigation: "Agree committed facility headroom of 10–15% and hedge part of the SAIBOR exposure.",
+    });
+    push({
+      id: "rate",
+      title: "Interest-rate sensitivity",
+      category: "Financing",
+      likelihood: 3,
+      impact: 2,
+      evidence: `Borrowing at ${pct(a.financing.saibor + a.financing.margin, 2)} floating on a peak balance of ${sar(m.peakDebt)}${debtFreeYear ? `; debt is fully repaid in ${debtFreeYear}, which limits the exposure` : ""}.`,
+      mitigation: "Interest-rate swap or cap on 50% of the expected peak balance.",
+    });
+  } else {
+    push({
+      id: "funding",
+      title: "Funding headroom",
+      category: "Financing",
+      likelihood: 2,
+      impact: 2,
+      evidence: `No bank debt is drawn: equity and ${comp.hasResi ? "off-plan collections" : "operating cash"} cover every cost. A cost overrun or slower collections would require a facility.`,
+      mitigation: "Arrange a standby facility before construction starts.",
+    });
+  }
+  if (comp.hasHotel) {
     push({
       id: "hotel",
       title: "Hotel ramp-up and positioning",
       category: "Operations",
       likelihood: 3,
       impact: 3,
-      evidence: `Hotel NOI margin rises from ${pct(r.hotelAnnual[0]?.margin ?? 0, 0)} to ${pct(r.hotelAnnual.at(-1)?.margin ?? 0, 0)}; occupancy assumed 50% → 65% at ADR SAR ${Math.round(project.baseAssumptions.hotel.adr)}.`,
+      evidence: `Hotel NOI margin rises from ${pct(r.hotelAnnual[0]?.margin ?? 0, 0)} to ${pct(r.hotelAnnual.at(-1)?.margin ?? 0, 0)}; occupancy assumed ${pct(a.hotel.occupancyY1, 0)} → ${pct(a.hotel.occupancyY3, 0)} at ADR SAR ${Math.round(a.hotel.adr).toLocaleString()}.`,
       mitigation: "Secure a branded operator with performance guarantees and a key-money contribution.",
     });
   }
@@ -175,28 +202,31 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
       category: "Exit",
       likelihood: 3,
       impact: tvShare > 0.15 ? 4 : 2,
-      evidence: `Exit value ${sar(m.terminalValue)} = ${pct(tvShare, 0)} of inflows at a ${pct(project.baseAssumptions.financing.exitCapRate, 2)} cap rate on forward NOI of ${sar(m.exitNoi * 1.02)}.`,
-      mitigation: "Test REIT appetite early; consider forward-sale or sale-and-leaseback of the hotel.",
+      evidence: `Exit value ${sar(m.terminalValue)} = ${pct(tvShare, 0)} of inflows at a ${pct(a.financing.exitCapRate, 2)} cap rate on forward NOI of ${sar(m.exitNoi * (1 + a.financing.exitNoiGrowth))}.`,
+      mitigation: `Test REIT appetite early; consider a forward sale${comp.hasHotel ? " or sale-and-leaseback of the hotel" : " of the income-producing assets"}.`,
     });
   }
   push({
     id: "timing",
     title: "Long payback / delivery timing",
     category: "Timing",
-    likelihood: 2,
+    likelihood: isFinite(m.paybackMonth) ? 2 : 4,
     impact: 3,
-    evidence: `Investor payback in month ${isFinite(m.paybackMonth) ? m.paybackMonth : "—"} (${isFinite(m.paybackYears) ? m.paybackYears.toFixed(1) : "—"} yrs); no distributions before completion.`,
+    evidence: isFinite(m.paybackMonth)
+      ? `Investor payback in month ${m.paybackMonth} (${m.paybackYears.toFixed(1)} yrs); no distributions before completion.`
+      : `Investors do not recover their equity within the hold period in this case.`,
     mitigation: "Milestone-based programme management; liquidated damages in the EPC contract.",
   });
 
-  if (m.equityIrr < base.metrics.equityIrr - 0.02) {
+  const irrOf = (v: number) => (isFinite(v) ? v : -Infinity);
+  if (irrOf(m.equityIrr) < base.metrics.equityIrr - 0.02) {
     push({
       id: "scenario",
       title: "Scenario materially below base case",
       category: "Market",
       likelihood: 4,
       impact: 4,
-      evidence: `Equity IRR ${pct(m.equityIrr)} vs ${pct(base.metrics.equityIrr)} in the base case.`,
+      evidence: `Equity IRR ${isFinite(m.equityIrr) ? pct(m.equityIrr) : "not meaningful (equity not recovered)"} vs ${pct(base.metrics.equityIrr)} in the base case.`,
       mitigation: "Revisit pricing, cost plan and phasing before committing capital.",
     });
   }

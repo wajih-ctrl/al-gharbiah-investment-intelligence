@@ -36,11 +36,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Project, Scenario } from "@/lib/data/projects";
 import { attribution, tornado } from "@/lib/analysis";
+import { componentsOf } from "@/lib/changes";
 import { runModel } from "@/lib/engine/model";
 import { runSimpleModel } from "@/lib/engine/simple";
 import { timeAgo } from "@/lib/format";
 import { leverSummary } from "@/lib/insights";
-import { countOverrides, LEVER_DEFS, ZERO_LEVERS, type LeverDef, type Levers } from "@/lib/levers";
+import { countOverrides, leverHelp, LEVER_DEFS, ZERO_LEVERS, type LeverDef, type Levers } from "@/lib/levers";
 import { fmtMetric, METRICS, type MetricKey } from "@/lib/metrics";
 import type { RoleDef } from "@/lib/roles";
 import { baseResult, scenarioAssumptions, scenarioResult } from "@/lib/results";
@@ -191,8 +192,9 @@ function Builder({
 
   const hasHotel = project.baseAssumptions.hotel.keys > 0;
   const hasOffice = project.baseAssumptions.office.nla > 0;
+  const hasResi = componentsOf(project).hasResi;
   const relevant = (d: LeverDef) =>
-    !((d.group === "Hotel" && !hasHotel) || (d.group === "Office" && !hasOffice) || (d.key === "exitCapBps" && !hasHotel && !hasOffice));
+    !((d.group === "Hotel" && !hasHotel) || (d.group === "Office" && !hasOffice) || (d.group === "Residential" && !hasResi) || (d.key === "exitCapBps" && !hasHotel && !hasOffice));
 
   const setLever = (k: keyof Levers, v: number) => setLevers((l) => ({ ...l, [k]: v }));
 
@@ -430,16 +432,16 @@ function Builder({
             </div>
             <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
               {GROUP_ORDER.map((g) => {
-                const defs = LEVER_DEFS.filter((d) => d.group === g);
-                const allIrrelevant = defs.every((d) => !relevant(d));
+                // Only the levers that apply to this project's components are shown.
+                const defs = LEVER_DEFS.filter((d) => d.group === g && relevant(d));
+                if (!defs.length) return null;
                 return (
-                  <div key={g} className={cn("space-y-4 rounded-xl border border-border/70 p-4", allIrrelevant && "opacity-60")}>
+                  <div key={g} className="space-y-4 rounded-xl border border-border/70 p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[11.5px] font-semibold tracking-[0.12em] text-gold-deep uppercase">{g}</span>
-                      {allIrrelevant && <span className="text-[11px] text-muted-foreground">Not in this project</span>}
                     </div>
                     {defs.map((d) => (
-                      <LeverSlider key={d.key} def={d} value={levers[d.key]} saved={scenario.levers[d.key]} onChange={(v) => setLever(d.key, v)} disabled={!relevant(d)} />
+                      <LeverSlider key={d.key} def={d} help={leverHelp(d, project.baseAssumptions)} value={levers[d.key]} saved={scenario.levers[d.key]} onChange={(v) => setLever(d.key, v)} />
                     ))}
                   </div>
                 );

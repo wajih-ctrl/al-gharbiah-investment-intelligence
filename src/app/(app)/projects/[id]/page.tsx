@@ -163,7 +163,7 @@ export default function ProjectOverview() {
         </Panel>
       </div>
 
-      <Panel title="Programme" description={`${result.months + 1} monthly periods: Month 0 (land contribution, 31 Dec 2026) + ${result.months} months, Jan 2027 – ${shortDate(result.dates[result.months])}`} badge={<Provenance kind="workbook" detail="Programme durations from the workbook timeline (rows 120–152)." />}>
+      <Panel title="Programme" description={`${result.months + 1} monthly periods: Month 0 (land contribution, ${result.dates[0].toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}) + ${result.months} months, ${shortDate(result.dates[1])} – ${shortDate(result.dates[result.months])}`} badge={<Provenance kind="workbook" detail="Programme durations from the workbook timeline (rows 120–152)." />}>
         <Gantt start={2027} end={2027 + Math.ceil((end + 1) / 12)} bars={bars} />
       </Panel>
 

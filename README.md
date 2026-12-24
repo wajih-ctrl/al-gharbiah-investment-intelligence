@@ -38,6 +38,11 @@ Also try *Create New Project* (a four-step wizard with a live feasibility previe
 | Management / Board | | | | ✓ | |
 | Administrator | ✓ | ✓ | ✓ | ✓ | ✓ |
 
+## Checks
+
+- `npm run validate` — the Al Corniche engine against the workbook (26 outputs and monthly rows).
+- `npm run qa` — stress test across every project type: extreme lever values, random scenario combinations, per-change impacts adding up to the total, and every AI question checked for bad values or wording that does not fit the project.
+
 ## Structure
 
 ```

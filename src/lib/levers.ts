@@ -62,6 +62,27 @@ export const LEVER_DEFS: LeverDef[] = [
   { key: "exitCapBps", label: "Exit cap rate", short: "Exit cap", unit: "bps", min: -150, max: 250, step: 25, group: "Financing", adverseUp: true, help: "Cap rate applied to forward NOI at exit (base 7.50%). Higher cap rate = lower terminal value." },
 ];
 
+/** Lever explanation using the project's own base values (the static help quotes Al Corniche). */
+export function leverHelp(def: LeverDef, a: Assumptions): string {
+  const p = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
+  switch (def.key) {
+    case "constructionCostPct":
+      return "Scales every hard-cost rate (buildings, parking and landscaping). Contingency, design, soft costs and DMF follow automatically as % of hard cost.";
+    case "hotelOccupancyPts":
+      return `Applied to occupancy in every operating year (base ${p(a.hotel.occupancyY1)} → ${p(a.hotel.occupancyY2)} → ${p(a.hotel.occupancyY3)}).`;
+    case "hotelAdrPct":
+      return `Average daily rate (base SAR ${Math.round(a.hotel.adr).toLocaleString()}, escalating ${p(a.hotel.adrEscalation, 1)} p.a.).`;
+    case "officeRentPct":
+      return `Office rental rate (base SAR ${Math.round(a.office.rent).toLocaleString()}/sqm/yr, ${p(a.office.escalation, 1)} annual escalation).`;
+    case "interestBps":
+      return `Change to SAIBOR + margin (base ${p(a.financing.saibor, 2)} + ${p(a.financing.margin, 2)} = ${p(a.financing.saibor + a.financing.margin, 2)}).`;
+    case "exitCapBps":
+      return `Cap rate applied to forward NOI at exit (base ${p(a.financing.exitCapRate, 2)}). Higher cap rate = lower exit value.`;
+    default:
+      return def.help;
+  }
+}
+
 export const LEVER_BY_KEY = Object.fromEntries(LEVER_DEFS.map((d) => [d.key, d])) as Record<LeverKey, LeverDef>;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));

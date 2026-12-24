@@ -257,8 +257,8 @@ export default function CostsPage() {
           <RevenueTimelineChart r={result} />
         </Panel>
         {result.hotelAnnual.length > 0 && project.baseAssumptions.hotel.keys > 0 ? (
-          <Panel title="Hotel operating performance" description={`${Math.round(m.hotelKeys)} keys · operator-managed`} badge={<Provenance kind={isCorniche ? "workbook" : "illustrative"} />} bodyClassName="p-0">
-            <table className="w-full text-[12.5px]">
+          <Panel title="Hotel operating performance" description={`${Math.round(m.hotelKeys)} keys · operator-managed`} badge={<Provenance kind={isCorniche ? "workbook" : "illustrative"} />} bodyClassName="p-0 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-[12.5px]">
               <thead>
                 <tr className="border-b bg-muted/40 text-[10.5px] tracking-wide text-muted-foreground uppercase">
                   <th className="px-5 py-2.5 text-left font-medium">Year</th>

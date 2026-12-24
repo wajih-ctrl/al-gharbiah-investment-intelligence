@@ -14,7 +14,9 @@ export function LeverSlider({
   onChange,
   disabled,
   note,
+  help,
 }: {
+  help?: string;
   def: LeverDef;
   value: number;
   saved?: number;
@@ -36,7 +38,7 @@ export function LeverSlider({
             <TooltipTrigger asChild>
               <Info className="size-3.5 shrink-0 cursor-help text-muted-foreground" />
             </TooltipTrigger>
-            <TooltipContent className="max-w-64 text-xs">{def.help}</TooltipContent>
+            <TooltipContent className="max-w-64 text-xs">{help ?? def.help}</TooltipContent>
           </Tooltip>
           {changed && <span className="size-1.5 shrink-0 rounded-full bg-gold" title="Unsaved change" />}
         </div>

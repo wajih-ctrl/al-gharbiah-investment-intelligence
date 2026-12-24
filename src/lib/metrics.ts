@@ -52,8 +52,13 @@ export const COMPARE_ROWS: { group: string; keys: MetricKey[] }[] = [
   { group: "Cost & funding", keys: ["totalDevelopmentCost", "hardCost", "peakDebt", "loanToCost", "totalInterest", "incentive"] },
 ];
 
+/** Text for a metric with no value: payback never reached, or no IRR because equity is not recovered. */
+export function emptyMetric(f: MetricFormat) {
+  return f === "month" ? "Not repaid" : f === "pct" ? "n/m" : "—";
+}
+
 export function fmtMetric(v: number, f: MetricFormat, d?: number): string {
-  if (!isFinite(v)) return "—";
+  if (!isFinite(v)) return emptyMetric(f);
   switch (f) {
     case "pct":
       return pct(v, d ?? 2);
