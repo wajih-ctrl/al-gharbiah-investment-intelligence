@@ -73,7 +73,7 @@ export function CreateScenarioDialog() {
           <div className="grid gap-2">
             <Label>Starting point</Label>
             <div className="grid grid-cols-2 gap-2">
-              <StartCard active={start === "base"} onClick={() => setStart("base")} icon={<Layers className="size-4" />} title="Base case" sub="Workbook assumptions" />
+              <StartCard active={start === "base"} onClick={() => setStart("base")} icon={<Layers className="size-4" />} title="Base case" sub={project?.engine === "corniche" ? "Workbook assumptions" : "Illustrative assumptions"} />
               <StartCard
                 active={start === "current"}
                 onClick={() => setStart("current")}
@@ -87,7 +87,15 @@ export function CreateScenarioDialog() {
               <Sparkles className="size-3.5 text-gold-deep" /> Stress templates
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {SCENARIO_TEMPLATES.map((t) => (
+              {SCENARIO_TEMPLATES.filter((t) => {
+                // only templates whose levers apply to this project's components
+                const a = project?.baseAssumptions;
+                if (!a) return true;
+                const hotel = t.levers.hotelOccupancyPts !== 0 || t.levers.hotelAdrPct !== 0;
+                const office = t.levers.officeRentPct !== 0;
+                const exit = t.levers.exitCapBps !== 0;
+                return (!hotel || a.hotel.keys > 0) && (!office || a.office.nla > 0) && (!exit || a.hotel.keys > 0 || a.office.nla > 0);
+              }).map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setStart(t.id)}

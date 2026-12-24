@@ -1,5 +1,6 @@
 "use client";
 
+import { Glossed } from "@/components/kit/term";
 import {
   Copy,
   GitCompareArrows,
@@ -48,6 +49,7 @@ import { SCENARIO_TEMPLATES } from "@/lib/templates";
 import { useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
+const EMPTY_IDS: string[] = [];
 const GROUP_ORDER: LeverDef["group"][] = ["Development", "Residential", "Hotel", "Office", "Financing"];
 
 function ScenariosPage() {
@@ -110,7 +112,7 @@ function ScenariosPage() {
                         {s.isBase && <Lock className="size-3 shrink-0 text-muted-foreground" />}
                         {preferred === s.id && <Star className="size-3.5 shrink-0 fill-gold text-gold" />}
                       </div>
-                      <div className="truncate text-[11px] text-muted-foreground">{s.isBase ? "Workbook reference" : leverSummary(s.levers, s.overrides)}</div>
+                      <div className="truncate text-[11px] text-muted-foreground">{s.isBase ? (project.engine === "corniche" ? "Workbook reference" : "Illustrative reference") : leverSummary(s.levers, s.overrides)}</div>
                     </div>
                     <div className="text-right">
                       <div className="text-[13px] font-semibold tabular">{fmtMetric(m.equityIrr, "pct")}</div>
@@ -155,7 +157,8 @@ function Builder({
   const createScenario = useApp((s) => s.createScenario);
   const deleteScenario = useApp((s) => s.deleteScenario);
   const setCompare = useApp((s) => s.setCompare);
-  const compareIds = useApp((s) => s.compare[project.id] ?? []);
+  const storedCompare = useApp((s) => s.compare[project.id]);
+  const compareIds = storedCompare ?? EMPTY_IDS;
   const log = useApp((s) => s.log);
   const preferred = useApp((s) => s.preferred[project.id]);
 
@@ -203,7 +206,7 @@ function Builder({
       setCalculating(false);
       setCalc({ ms, at: Date.now() });
       toast.success("Recalculated", {
-        description: `${res.months + 1} monthly periods · equity IRR ${fmtMetric(res.metrics.equityIrr, "pct")} · ${ms.toFixed(1)} ms`,
+        description: `${res.months + 1} periods (Month 0 + ${res.months} months) · equity IRR ${fmtMetric(res.metrics.equityIrr, "pct")} · ${ms.toFixed(1)} ms`,
       });
     }, 550);
   };
@@ -468,14 +471,14 @@ function Builder({
             <div className="pointer-events-none absolute inset-0 arch-grid opacity-30" />
             <div className="relative">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold tracking-[0.16em] text-gold uppercase">Equity IRR</span>
+                <span className="text-[11px] font-semibold tracking-[0.16em] text-gold uppercase"><Glossed text="Equity IRR" /></span>
                 <Provenance kind="calculated" className="bg-white/10 text-white ring-white/20" />
               </div>
               <div className="mt-2 text-[46px] leading-none font-semibold tracking-tight text-gold">
                 <MetricValue value={m.equityIrr} format="pct" />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {!scenario.isBase || leversDirty ? <Delta value={m.equityIrr - bm.equityIrr} format="pct" up label="vs base" dark /> : <span className="text-[12px] text-white/50">Workbook base case</span>}
+                {!scenario.isBase || leversDirty ? <Delta value={m.equityIrr - bm.equityIrr} format="pct" up label="vs base" dark /> : <span className="text-[12px] text-white/50">{project.engine === "corniche" ? "Workbook base case" : "Base case (illustrative)"}</span>}
                 {dirty && <Delta value={m.equityIrr - saved.metrics.equityIrr} format="pct" up label="vs saved" dark />}
               </div>
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -498,7 +501,7 @@ function Builder({
               const def = METRICS[k];
               return (
                 <div key={k} className="rounded-xl border bg-card p-3">
-                  <div className="truncate text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{def.short ?? def.label}</div>
+                  <div className="truncate text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase"><Glossed text={def.short ?? def.label} /></div>
                   <div className="mt-1 text-[18px] font-semibold text-navy-900">
                     <MetricValue value={m[k]} format={def.format} />
                   </div>
@@ -522,7 +525,7 @@ function Builder({
           <div className="rounded-xl border border-dashed px-4 py-3 text-[11.5px] leading-relaxed text-muted-foreground">
             {calc ? (
               <>
-                Last full recalculation: <span className="font-semibold text-navy-900">{calc.ms.toFixed(1)} ms</span> for {r.months + 1} monthly periods and 47 cash-flow lines.
+                Last full recalculation: <span className="font-semibold text-navy-900">{calc.ms.toFixed(1)} ms</span> for {r.months + 1} periods (Month 0 + {r.months} monthly periods) and 47 cash-flow lines.
               </>
             ) : (
               <>Results update instantly as you move levers. Use Recalculate to run and time a full model pass.</>
@@ -539,7 +542,7 @@ function Builder({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Save as new scenario</DialogTitle>
-            <DialogDescription>The base case is locked to the workbook values. Your lever settings will be saved as a new scenario.</DialogDescription>
+            <DialogDescription>The base case is locked as the reference. Your lever settings will be saved as a new scenario.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="sa-name">Scenario name</Label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Glossed } from "@/components/kit/term";
 import { ArrowRight, LayoutGrid, List, MapPin, Plus, Search, Star } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
@@ -27,11 +28,16 @@ export default function ProjectsPage() {
   const [q, setQ] = useState("");
   const [type, setType] = useState<(typeof TYPES)[number]>("All");
   const [view, setView] = useState<"grid" | "table">("grid");
+  const [basis, setBasis] = useState<"base" | "selected">("base");
 
   const list = projects.filter((p) => (type === "All" || p.type === type) && `${p.name} ${p.location} ${p.city}`.toLowerCase().includes(q.toLowerCase()));
+  /** Figures shown per project: the base case, or the preferred scenario (else the active one). */
   const focusMetrics = (p: Project) => {
-    const sc = scenarios.find((s) => s.id === (preferred[p.id] ?? active[p.id])) ?? scenarios.find((s) => s.projectId === p.id && s.isBase);
-    return sc ? { m: scenarioResult(p, sc).metrics, sc } : { m: baseResult(p).metrics, sc: undefined };
+    const baseSc = scenarios.find((s) => s.projectId === p.id && s.isBase);
+    const chosen = basis === "base" ? baseSc : (scenarios.find((s) => s.id === preferred[p.id]) ?? scenarios.find((s) => s.id === active[p.id]) ?? baseSc);
+    const kind = !chosen || chosen.isBase ? "Base case" : preferred[p.id] === chosen.id ? "Preferred" : "Active";
+    const label = chosen && !chosen.isBase ? `${kind} · ${chosen.code} ${chosen.name}` : "Base case";
+    return chosen ? { m: scenarioResult(p, chosen).metrics, sc: chosen, kind, label } : { m: baseResult(p).metrics, sc: undefined, kind, label };
   };
 
   return (
@@ -63,7 +69,18 @@ export default function ProjectsPage() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && setView(v as typeof view)} variant="outline" size="sm" className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <span className="text-[11.5px] font-medium text-muted-foreground">Figures</span>
+          <ToggleGroup type="single" value={basis} onValueChange={(v) => v && setBasis(v as typeof basis)} variant="outline" size="sm">
+            <ToggleGroupItem value="base" className="px-3">
+              Base case
+            </ToggleGroupItem>
+            <ToggleGroupItem value="selected" className="px-3">
+              Preferred / active
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <ToggleGroup type="single" value={view} onValueChange={(v) => v && setView(v as typeof view)} variant="outline" size="sm">
           <ToggleGroupItem value="grid" aria-label="Grid view">
             <LayoutGrid />
           </ToggleGroupItem>
@@ -78,7 +95,7 @@ export default function ProjectsPage() {
       ) : view === "grid" ? (
         <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {list.map((p, i) => {
-            const { m, sc } = focusMetrics(p);
+            const { m, kind, label } = focusMetrics(p);
             const count = scenarios.filter((s) => s.projectId === p.id).length;
             return (
               <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
@@ -107,10 +124,13 @@ export default function ProjectsPage() {
                   <div className="space-y-4 p-4">
                     <div className="flex items-center justify-between">
                       <Provenance kind={p.engine === "corniche" ? "workbook" : p.dataSource === "user" ? "user" : "illustrative"} />
-                      <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
-                        {sc && preferred[p.id] === sc.id && <Star className="size-3 fill-gold text-gold" />}
+                      <span className="text-[11.5px] text-muted-foreground">
                         {count} scenario{count !== 1 ? "s" : ""}
                       </span>
+                    </div>
+                    <div className={cn("flex items-center gap-1.5 truncate rounded-md px-2 py-1 text-[11px] font-semibold", kind === "Preferred" ? "bg-gold-soft text-gold-deep" : kind === "Active" ? "bg-navy-800/[0.07] text-navy-800" : "bg-muted text-muted-foreground")}>
+                      {kind === "Preferred" && <Star className="size-3 shrink-0 fill-gold-deep" />}
+                      <span className="truncate">Figures: {label}</span>
                     </div>
                     <div className="grid grid-cols-4 gap-2">
                       {(
@@ -122,7 +142,7 @@ export default function ProjectsPage() {
                         ] as const
                       ).map(([k, v]) => (
                         <div key={k} className="min-w-0">
-                          <div className="truncate text-[10px] tracking-wide text-muted-foreground uppercase">{k}</div>
+                          <div className="truncate text-[10px] tracking-wide text-muted-foreground uppercase"><Glossed text={k} /></div>
                           <div className="truncate text-[16px] font-semibold text-navy-900 tabular">{v}</div>
                         </div>
                       ))}
@@ -154,24 +174,25 @@ export default function ProjectsPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border bg-card">
-          <table className="w-full min-w-[980px] text-[13px]">
+          <table className="w-full min-w-[1100px] text-[13px]">
             <thead>
               <tr className="border-b bg-muted/40 text-[11px] tracking-wide text-muted-foreground uppercase">
                 <th className="px-5 py-3 text-left font-medium">Project</th>
                 <th className="px-3 py-3 text-left font-medium">Type</th>
                 <th className="px-3 py-3 text-left font-medium">Status</th>
                 <th className="px-3 py-3 text-left font-medium">Data</th>
+                <th className="px-3 py-3 text-left font-medium">Figures</th>
                 <th className="px-3 py-3 text-right font-medium">Period</th>
                 <th className="px-3 py-3 text-right font-medium">Dev. cost</th>
                 <th className="px-3 py-3 text-right font-medium">Revenue</th>
-                <th className="px-3 py-3 text-right font-medium">Equity IRR</th>
-                <th className="px-3 py-3 text-right font-medium">NPV</th>
+                <th className="px-3 py-3 text-right font-medium"><Glossed text="Equity IRR" /></th>
+                <th className="px-3 py-3 text-right font-medium"><Glossed text="NPV" /></th>
                 <th className="px-5 py-3 text-right font-medium">Scenarios</th>
               </tr>
             </thead>
             <tbody>
               {list.map((p) => {
-                const { m } = focusMetrics(p);
+                const { m, label } = focusMetrics(p);
                 return (
                   <tr key={p.id} className="border-b border-border/60 hover:bg-muted/30">
                     <td className="px-5 py-3">
@@ -190,6 +211,7 @@ export default function ProjectsPage() {
                     <td className="px-3 py-3">
                       <Provenance kind={p.engine === "corniche" ? "workbook" : p.dataSource === "user" ? "user" : "illustrative"} />
                     </td>
+                    <td className="max-w-[160px] truncate px-3 py-3 text-[12px] text-muted-foreground">{label}</td>
                     <td className="px-3 py-3 text-right tabular">{p.investmentPeriod} yrs</td>
                     <td className="px-3 py-3 text-right tabular">{sar(m.totalDevelopmentCost)}</td>
                     <td className="px-3 py-3 text-right tabular">{sar(m.totalRevenue)}</td>

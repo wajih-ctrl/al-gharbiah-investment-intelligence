@@ -43,6 +43,7 @@ Also try *Create New Project* (a four-step wizard with a live feasibility previe
 ```
 src/lib/engine/      monthly financial engine (model.ts = Al Corniche, simple.ts = illustrative projects)
 src/lib/levers.ts    scenario levers and how they map onto assumptions
+src/lib/changes.ts   every assumption a scenario changes (original vs revised) and the impact of each change
 src/lib/fields.ts    assumption catalogue with workbook cell references
 src/lib/analysis.ts  sensitivities, break-evens, attribution, risk register
 src/lib/insights.ts  simulated AI analyst (intent router + answers composed from engine results)
@@ -64,4 +65,9 @@ The app is fully static and client-side. On Vercel, import the repository with t
 
 - Brand imagery and logos are hot-linked from algharbiah.sa for the demo.
 - Obhur Gardens and Aliyat Al Khaldiah use real public project facts with **illustrative** financials. Projects created in the wizard use the simplified illustrative engine, not the Al Corniche workbook logic.
+- **How scenarios combine changes.** Detailed edits from the Financial Model are applied first and scenario levers on top, so "construction +10%" also scales a hand-edited cost rate. Reset returns a scenario fully to the base case (levers and detailed edits).
+- **Monthly periods.** The model has 85 periods: Month 0 (31 Dec 2026, land contributed as equity) plus 84 months from January 2027 to December 2033.
+- **Equity.** Al Corniche equity of SAR 355.3M = SAR 255.3M land contributed in kind + SAR 100M cash equity (Al Gharbiah SAR 65M, co-investor SAR 35M) paid to the landowner for the balance of the land.
+- **Hotel and office income.** Hotel NOI 2031–33 is SAR 46.0M; the workbook excludes the first 6 months after opening (SAR 5.6M), so SAR 40.4M is received. Office NOI is SAR 27.8M (rent after vacancy + FM recovery − FM cost − property management fee). Component "profit on cost" = profit ÷ allocated cost.
+- The 26/26 validation applies to Al Corniche only.
 - AI answers are simulated: deterministic text composed from real engine results (sensitivities, break-evens, attribution). Nothing leaves the browser.

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, CircleCheck, FolderKanban, Layers, Lightbulb, Plus, ShieldAlert, Sparkles, Star, TriangleAlert } from "lucide-react";
+import { Glossed } from "@/components/kit/term";
+import { ArrowRight, Check, CircleCheck, FolderKanban, Layers, Lightbulb, Plus, ShieldAlert, Star, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -48,6 +49,8 @@ export default function Dashboard() {
   const totalRevenue = portfolio.reduce((s, x) => s + x.m.totalRevenue, 0);
   const totalProfit = portfolio.reduce((s, x) => s + x.m.netProfit, 0);
   const risks = riskRegister(fr, baseResult(featured), featured).slice(0, 3);
+  const basis = preferredMap[featured.id] === focus.id ? "Preferred" : focus.isBase ? "Base case" : "Active";
+  const basisLabel = focus.isBase ? "Base case" : `${basis} scenario ${focus.code}`;
   const flags = reviewFlags(featured, fr).filter((f) => f.level !== "ok").slice(0, 4);
 
   const hour = new Date().getHours();
@@ -96,31 +99,26 @@ export default function Dashboard() {
                   <Layers className="text-gold" /> View scenarios
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="h-10 border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white">
-                <Link href={`/projects/${featured.id}/insights`}>
-                  <Sparkles className="text-gold" /> Ask the AI analyst
-                </Link>
-              </Button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2.5 self-end sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
             {[
               { k: "Active projects", v: String(projects.length), s: `${scenarios.length} saved scenarios` },
-              { k: "Development cost", v: sar(totalTdc, { unit: "bn" }), s: `${Math.round(totalUnits).toLocaleString()} residential units` },
-              { k: "Projected revenue", v: sar(totalRevenue, { unit: "bn" }), s: "Sales, operations & exit" },
-              { k: "Expected profit", v: sar(totalProfit, { unit: "bn" }), s: "Net profit to investors" },
-              { k: "Equity committed", v: sar(totalEquity, { unit: "bn" }), s: "Land + cash equity" },
-              { k: "Al Corniche equity IRR", v: pct(fm.equityIrr, 2), s: `Scenario ${focus.code} — ${focus.name}` },
+              { k: "Development cost", v: sar(totalTdc, { unit: "bn" }), s: `Base case · ${Math.round(totalUnits).toLocaleString()} units` },
+              { k: "Projected revenue", v: sar(totalRevenue, { unit: "bn" }), s: "Base case · sales, ops & exit" },
+              { k: "Expected profit", v: sar(totalProfit, { unit: "bn" }), s: "Base case · net to investors" },
+              { k: "Equity committed", v: sar(totalEquity, { unit: "bn" }), s: "Base case · land + cash" },
+              { k: "Al Corniche equity IRR", v: pct(fm.equityIrr, 2), s: focus.isBase ? "Base case" : `${basis} · ${focus.code} ${focus.name}` },
             ].map((x) => (
               <div key={x.k} className="rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 backdrop-blur-sm">
-                <div className="truncate text-[10px] tracking-wide text-white/50 uppercase">{x.k}</div>
+                <div className="truncate text-[10px] tracking-wide text-white/50 uppercase"><Glossed text={x.k} /></div>
                 <div className="mt-1 text-[21px] font-semibold text-gold tabular">{x.v}</div>
                 <div className="truncate text-[11px] text-white/45">{x.s}</div>
               </div>
             ))}
           </div>
         </div>
-        <div className="border-t border-white/10 px-6 py-2.5 text-[11px] text-white/40 md:px-9">Portfolio totals use each project’s base case, combining the validated Al Corniche model with illustrative figures for other projects.</div>
+        <div className="border-t border-white/10 px-6 py-2.5 text-[11px] text-white/40 md:px-9">Portfolio totals use each project’s base case (validated Al Corniche model + illustrative figures for other projects). Al Corniche panels below show the {basisLabel.toLowerCase()}{focus.isBase ? "" : " with variances against the base case"}.</div>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -165,7 +163,7 @@ export default function Dashboard() {
                   ] as const
                 ).map(([k, v, f, b]) => (
                   <div key={k}>
-                    <div className="text-[10.5px] tracking-wide text-muted-foreground uppercase">{k}</div>
+                    <div className="text-[10.5px] tracking-wide text-muted-foreground uppercase"><Glossed text={k} /></div>
                     <div className="text-[22px] font-semibold text-navy-900">
                       <MetricValue value={v} format={f} />
                     </div>
@@ -200,11 +198,11 @@ export default function Dashboard() {
         <Panel
           title="AI brief"
           badge={<Provenance kind="ai" />}
-          description={`Scenario ${focus.code} — ${focus.name}`}
+          description={`${basisLabel} — ${focus.name}`}
           actions={
             <Button asChild size="sm" variant="ghost">
               <Link href={`/projects/${featured.id}/insights`}>
-                Ask <ArrowRight />
+                Open analyst <ArrowRight />
               </Link>
             </Button>
           }
@@ -229,11 +227,11 @@ export default function Dashboard() {
         <Panel
           title="Key financial risks"
           badge={<Provenance kind="calculated" />}
-          description={`Al Corniche · Scenario ${focus.code} — scored from the model`}
+          description={`Al Corniche · ${basisLabel} — scored from the model`}
           actions={
             <Button asChild size="sm" variant="ghost">
               <Link href={`/projects/${featured.id}/insights?ask=risks`}>
-                Ask AI <ArrowRight />
+                Mitigations <ArrowRight />
               </Link>
             </Button>
           }

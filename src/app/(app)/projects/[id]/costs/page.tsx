@@ -7,11 +7,15 @@ import { Container } from "@/components/kit/container";
 import { Delta, KpiStrip } from "@/components/kit/kpi";
 import { PageHeader, Panel } from "@/components/kit/page";
 import { CellRef, Provenance } from "@/components/kit/provenance";
+import { ScenarioBasis } from "@/components/project/scenario-basis";
 import { useProjectPage } from "@/components/project/use-project";
 import { num, pct, sar } from "@/lib/format";
 import { scenarioAssumptions } from "@/lib/results";
 import { costBuildUp } from "@/lib/series";
 import { cn } from "@/lib/utils";
+import { irrelevantMetric } from "@/lib/changes";
+import { unitWords } from "@/lib/data/projects";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const COMP_ICON = { Residential: House, Hotel: Hotel, Offices: Briefcase } as const;
 
@@ -48,12 +52,13 @@ export default function CostsPage() {
 
   return (
     <Container className="space-y-6">
+      <ScenarioBasis />
       <PageHeader
         eyebrow={<>Costs & revenue · Scenario {active.code}</>}
         title="Cost and revenue analysis"
         description="Development cost build-up, phasing and component economics, with the revenue streams that pay for them."
       />
-      <KpiStrip metrics={m} keys={["totalDevelopmentCost", "hardCost", "totalSalesRevenue", "totalNoi", "terminalValue", "devMargin"]} base={showDelta ? baseRes.metrics : undefined} />
+      <KpiStrip metrics={m} keys={(["totalDevelopmentCost", "hardCost", "totalSalesRevenue", "netSalesCollections", "totalNoi", "terminalValue", "devMargin"] as const).filter((k) => !irrelevantMetric(project, k)).slice(0, 6)} base={showDelta ? baseRes.metrics : undefined} />
 
       <div className="grid gap-6 xl:grid-cols-5">
         <Panel className="xl:col-span-3" title="Development cost build-up" description={`Total ${sar(tdc)} · SAR ${num(tdc / gfa)}/sqm of built-up area`} badge={<Provenance kind="calculated" />} bodyClassName="p-0">
@@ -163,7 +168,7 @@ export default function CostsPage() {
         </div>
       </div>
 
-      <Panel title="Component economics" description="Costs allocated by built-up area and parking bays, as in the workbook's component summary" badge={<Provenance kind="calculated" />}>
+      <Panel title="Component economics" description={isCorniche ? "Costs allocated by built-up area and parking bays, as in the workbook's component summary" : "Costs allocated by built-up area (illustrative)"} badge={<Provenance kind="calculated" />}>
         <div className="grid gap-4 md:grid-cols-3">
           {result.components
             .filter((c) => c.bua > 0)
@@ -176,9 +181,14 @@ export default function CostsPage() {
                     <span className="flex items-center gap-2 text-[14px] font-semibold text-navy-900">
                       <Icon className="size-4 text-gold-deep" /> {c.component}
                     </span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold tabular", c.margin >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative")}>
-                      {pct(c.margin, 1)} margin
-                    </span>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className={cn("cursor-help rounded-full px-2 py-0.5 text-[11px] font-bold tabular", c.margin >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative")}>
+                          {pct(c.margin, 1)} profit on cost
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[260px]">Return on cost = profit ÷ allocated total cost ({sar(c.profit)} ÷ {sar(c.totalCost)}). It is not a margin on revenue.</TooltipContent>
+                    </Tooltip>
                   </div>
                   <div className="mt-1 text-[11.5px] text-muted-foreground">{num(c.bua)} sqm BUA</div>
                   <div className="mt-4 space-y-2 text-[12.5px]">
@@ -197,10 +207,27 @@ export default function CostsPage() {
                       <span>Total cost</span>
                       <span className="tabular">{sar(c.totalCost)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">{c.component === "Residential" ? "Net sales" : "NOI during hold"}</span>
-                      <span className="tabular">{sar(c.revenue)}</span>
-                    </div>
+                    {c.component === "Hotel" && m.hotelGraceExcluded > 0 ? (
+                      <>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Hotel NOI during hold</span>
+                          <span className="tabular">{sar(m.hotelNoi)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Less opening grace period</span>
+                          <span className="tabular">−{sar(m.hotelGraceExcluded)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">NOI received by investors</span>
+                          <span className="tabular">{sar(c.revenue)}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">{c.component === "Residential" ? "Net sales" : c.component === "Offices" ? "Office NOI during hold" : "NOI during hold"}</span>
+                        <span className="tabular">{sar(c.revenue)}</span>
+                      </div>
+                    )}
                     {c.exitValue > 0 && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Exit value (share)</span>
@@ -240,7 +267,7 @@ export default function CostsPage() {
                   <th className="px-3 py-2.5 text-right font-medium">RevPAR</th>
                   <th className="px-3 py-2.5 text-right font-medium">Revenue</th>
                   <th className="px-3 py-2.5 text-right font-medium">NOI</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Margin</th>
+                  <th className="px-5 py-2.5 text-right font-medium">NOI margin</th>
                 </tr>
               </thead>
               <tbody>
@@ -255,8 +282,21 @@ export default function CostsPage() {
                     <td className="px-5 py-2.5 text-right tabular">{pct(h.margin, 1)}</td>
                   </tr>
                 ))}
+                <tr className="border-b border-border/50 bg-muted/30 font-semibold">
+                  <td className="px-5 py-2.5" colSpan={5}>
+                    Total hotel NOI {result.hotelAnnual[0]?.year}–{result.hotelAnnual.at(-1)?.year}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular">{sar(m.hotelNoi)}</td>
+                  <td />
+                </tr>
               </tbody>
             </table>
+            {m.hotelGraceExcluded > 0 && (
+              <p className="border-b px-5 py-2.5 text-[11.5px] text-muted-foreground">
+                The first months after opening are excluded from investor cash flow (grace period: −{sar(m.hotelGraceExcluded)}), so hotel NOI <span className="font-semibold text-navy-900">received</span> is {sar(m.hotelNoi - m.hotelGraceExcluded)} — the figure used in Component economics.
+              </p>
+            )}
+            {project.baseAssumptions.office.nla > 0 && (
             <div className="grid grid-cols-3 gap-4 px-5 py-4 text-[12px]">
               <div>
                 <div className="text-muted-foreground">Office NLA</div>
@@ -268,15 +308,16 @@ export default function CostsPage() {
               </div>
               <div>
                 <div className="text-muted-foreground">Office NOI (hold)</div>
-                <div className="font-semibold tabular">{sar(m.totalNoi - m.hotelNoi)}</div>
+                <div className="font-semibold tabular">{sar(m.officeNoi)}</div>
               </div>
             </div>
+            )}
           </Panel>
         ) : (
-          <Panel title="Sales summary" description="Residential units">
+          <Panel title="Sales summary" description={unitWords(project).many.replace(/^./, (c) => c.toUpperCase())}>
             <div className="grid grid-cols-2 gap-4 text-[13px]">
               <div>
-                <div className="text-muted-foreground">Units</div>
+                <div className="text-muted-foreground">{unitWords(project).many.replace(/^./, (c) => c.toUpperCase())}</div>
                 <div className="text-[20px] font-semibold tabular">{num(m.units)}</div>
               </div>
               <div>

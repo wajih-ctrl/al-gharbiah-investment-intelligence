@@ -199,7 +199,13 @@ export interface ModelMetrics {
   netSalesCollections: number;
   officeRevenue: number;
   hotelRevenue: number;
+  /** Hotel NOI over the hold, before the opening grace period */
   hotelNoi: number;
+  /** Hotel NOI excluded during the opening grace period (positive number) */
+  hotelGraceExcluded: number;
+  /** Office net operating income (rent after vacancy + FM recovery − FM cost − PMF) */
+  officeNoi: number;
+  /** NOI received during the hold = hotel NOI − grace + office NOI */
   totalNoi: number;
   exitNoi: number;
   terminalValue: number;

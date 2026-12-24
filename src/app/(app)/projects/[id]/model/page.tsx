@@ -1,5 +1,6 @@
 "use client";
 
+import { Glossed } from "@/components/kit/term";
 import { Briefcase, Building2, Eye, Hotel, House, Info, Landmark, Lock, PencilLine, RotateCcw, Save, Undo2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -19,6 +20,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AssumptionGroup, Assumptions } from "@/lib/engine/types";
 import { FIELDS, GROUPS, OUTPUTS, getValue, type FieldDef } from "@/lib/fields";
+import { relevantFields } from "@/lib/changes";
+import { unitWords } from "@/lib/data/projects";
 import { fieldDisplay, fromInput, inputSuffix, toInput } from "@/lib/format";
 import { activeLevers, applyOverrides, countOverrides, removeLevers, ZERO_LEVERS, type DeepPartial } from "@/lib/levers";
 import { COMPARE_ROWS, fmtMetric, METRICS, type MetricKey } from "@/lib/metrics";
@@ -60,8 +63,10 @@ function ModelPage() {
     setDraft({});
   }
 
+  const projectFields = project ? relevantFields(project) : FIELDS;
+  const groups = GROUPS.filter((g) => projectFields.some((f) => f.group === g.id));
   const groupParam = (search.get("group") as AssumptionGroup) || "development";
-  const group = GROUPS.some((g) => g.id === groupParam) ? groupParam : "development";
+  const group = groups.some((g) => g.id === groupParam) ? groupParam : "development";
 
   const savedA = useMemo(() => (project && active ? scenarioAssumptions(project, active) : undefined), [project, active]);
   const draftA = useMemo(() => (savedA ? applyOverrides(savedA, draft) : undefined), [savedA, draft]);
@@ -69,7 +74,15 @@ function ModelPage() {
 
   if (!project || !active || !result || !savedA || !draftA || !draftRes) return null;
   const isCorniche = project.engine === "corniche";
-  const fields = FIELDS.filter((f) => f.group === group && (isCorniche || !f.cornicheOnly));
+  const fields = projectFields.filter((f) => f.group === group);
+  const words = unitWords(project);
+  const label = (f: FieldDef) => (f.key === "unitSize" ? `Average ${words.one} size` : f.label);
+  const blurb = (g: (typeof GROUPS)[number]) =>
+    g.id === "residential"
+      ? `${Math.round(result.metrics.units)} ${words.many} — off-plan & completed sales`
+      : g.id === "hotel"
+        ? `${Math.round(project.baseAssumptions.hotel.keys)} keys — occupancy, ADR, operating costs`
+        : g.blurb;
   const sections = [...new Set(fields.map((f) => f.section))];
   const editableHere = canEditGroup(role, group);
   const dirty = countOverrides(draft);
@@ -187,7 +200,7 @@ function ModelPage() {
         <div className="flex items-start gap-3 rounded-xl border border-gold/50 bg-gold-soft/40 px-4 py-3 text-[13px]">
           <Lock className="mt-0.5 size-4 shrink-0 text-gold-deep" />
           <span>
-            <span className="font-semibold text-navy-900">The base case is locked as the workbook reference.</span> Your edits are previewed live and will be saved as a new scenario.
+            <span className="font-semibold text-navy-900">The base case is locked as the {isCorniche ? "workbook" : "illustrative"} reference.</span> Your edits are previewed live and will be saved as a new scenario.
           </span>
         </div>
       )}
@@ -195,7 +208,7 @@ function ModelPage() {
       <div className="grid gap-6 xl:grid-cols-[230px_minmax(0,1fr)_300px]">
         {/* Group navigation */}
         <nav className="flex gap-2 overflow-x-auto xl:flex-col xl:overflow-visible">
-          {GROUPS.map((g) => {
+          {groups.map((g) => {
             const Icon = GROUP_ICON[g.id];
             const on = g.id === group;
             const dc = draftCount(g.id);
@@ -220,7 +233,7 @@ function ModelPage() {
                     ) : null}
                   </span>
                   <span className={cn("mt-0.5 block text-[11.5px] leading-snug", on ? "text-white/55" : "text-muted-foreground")}>
-                    {g.id === "residential" && !isCorniche ? "Units, pricing & sales strategy" : g.id === "hotel" && !isCorniche ? "Keys, ADR & occupancy" : g.blurb}
+                    {blurb(g)}
                   </span>
                   {!canEditGroup(role, g.id) && role.canEditAssumptions && (
                     <span className={cn("mt-1 flex items-center gap-1 text-[10.5px]", on ? "text-white/50" : "text-muted-foreground")}>
@@ -256,7 +269,7 @@ function ModelPage() {
                       <div key={f.key} className={cn("grid items-center gap-3 px-5 py-3 md:grid-cols-[minmax(0,1fr)_200px_150px]", changedDraft && "bg-gold-soft/20")}>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[13.5px] font-medium text-navy-900">{f.label}</span>
+                            <span className="text-[13.5px] font-medium text-navy-900">{label(f)}</span>
                             {f.help && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -310,7 +323,7 @@ function ModelPage() {
             </div>
           )}
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            Scenario levers (e.g. construction +10%) are applied to base values first; values typed here override them for this scenario.
+            Values shown include this scenario&apos;s levers (e.g. construction +10%), which are applied on top of the values typed here. Inputs that do not apply to a {project.type.toLowerCase()} project are hidden.
           </p>
         </div>
 
@@ -328,7 +341,7 @@ function ModelPage() {
                 const sv = result.metrics[k];
                 return (
                   <div key={k} className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] text-white/60">{def.short ?? def.label}</span>
+                    <span className="text-[12px] text-white/60"><Glossed text={def.short ?? def.label} /></span>
                     <span className="flex items-center gap-2">
                       {dirty > 0 && Math.abs(v - sv) > 1e-9 && <Delta value={v - sv} format={def.format} up={def.up} size="xs" dark />}
                       <span className="text-[15px] font-semibold">
@@ -344,7 +357,7 @@ function ModelPage() {
               <div className="space-y-2">
                 {OUTPUTS.filter((o) => o.group === group).map((o) => (
                   <div key={o.label} className="flex justify-between text-[12.5px]">
-                    <span className="text-white/60">{o.label}</span>
+                    <span className="text-white/60">{o.metric === "units" ? words.many.replace(/^./, (c) => c.toUpperCase()) : o.label}</span>
                     <span className="font-semibold tabular">{fmtMetric(draftRes.metrics[o.metric], o.format === "num" ? "num" : o.format === "x" ? "x" : o.format === "months" ? "month" : o.format)}</span>
                   </div>
                 ))}
@@ -399,7 +412,7 @@ function ModelPage() {
                           const a1 = draftRes.metrics[k];
                           return (
                             <tr key={k} className="border-b border-border/60">
-                              <td className="py-1.5">{def.label}</td>
+                              <td className="py-1.5"><Glossed text={def.label} /></td>
                               <td className="py-1.5 text-right tabular text-muted-foreground">{fmtMetric(a0, def.format)}</td>
                               <td className="py-1.5 text-right font-semibold tabular">{fmtMetric(a1, def.format)}</td>
                               <td className="py-1.5 text-right">
@@ -429,7 +442,7 @@ function ModelPage() {
             <DialogTitle>Reset Scenario {active.code} to the base case?</DialogTitle>
             <DialogDescription>
               This removes {savedEdits > 0 ? `${savedEdits} detailed assumption edit${savedEdits > 1 ? "s" : ""}` : "no detailed edits"}
-              {leverCount > 0 ? ` and ${leverCount} lever adjustment${leverCount > 1 ? "s" : ""}` : ""}, so “{active.name}” matches the workbook base case. Duplicate the scenario first if you want to keep a copy.
+              {leverCount > 0 ? ` and ${leverCount} lever adjustment${leverCount > 1 ? "s" : ""}` : ""}, so “{active.name}” matches the {isCorniche ? "workbook" : "illustrative"} base case. Duplicate the scenario first if you want to keep a copy.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -447,7 +460,7 @@ function ModelPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Save as new scenario</DialogTitle>
-            <DialogDescription>The base case is locked to the workbook values. Your {dirty} change{dirty > 1 ? "s" : ""} will be saved as a new scenario.</DialogDescription>
+            <DialogDescription>The base case is locked as the reference. Your {dirty} change{dirty > 1 ? "s" : ""} will be saved as a new scenario.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="save-name">Scenario name</Label>

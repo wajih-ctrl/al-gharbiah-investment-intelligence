@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, ChevronRight, Lock, Menu, Search, Sparkles } from "lucide-react";
+import { BadgeCheck, ChevronRight, FlaskConical, Lock, Menu, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -68,6 +68,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const lastProjectId = useUi((s) => s.lastProjectId);
   const project = useApp((s) => s.projects.find((p) => p.id === lastProjectId) ?? s.projects[0]);
   const setUi = useUi((s) => s.set);
+  const inIllustrative = !!project && project.engine !== "corniche" && pathname.startsWith(`/projects/${project.id}`);
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-navy-900 text-white">
       <div className="pointer-events-none absolute inset-0 arch-grid opacity-[0.35]" />
@@ -111,16 +112,29 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </nav>
       <div className="relative space-y-3 border-t border-white/10 p-4">
-        <button
-          onClick={() => setUi({ integrityOpen: true })}
-          className="flex w-full items-center gap-3 rounded-xl bg-positive/15 px-3 py-2.5 text-left ring-1 ring-positive/30 transition hover:bg-positive/20"
-        >
-          <BadgeCheck className="size-5 shrink-0 text-[#7fd1aa]" />
-          <span className="min-w-0 leading-tight">
-            <span className="block text-[12.5px] font-semibold text-white">Model validated</span>
-            <span className="block text-[11px] text-white/55">26 / 26 outputs match workbook</span>
-          </span>
-        </button>
+        {inIllustrative ? (
+          <button
+            onClick={() => setUi({ integrityOpen: true })}
+            className="flex w-full items-center gap-3 rounded-xl bg-gold/10 px-3 py-2.5 text-left ring-1 ring-gold/30 transition hover:bg-gold/15"
+          >
+            <FlaskConical className="size-5 shrink-0 text-gold" />
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[12.5px] font-semibold text-white">Illustrative model</span>
+              <span className="block text-[11px] text-white/55">{project?.name} is not workbook-validated</span>
+            </span>
+          </button>
+        ) : (
+          <button
+            onClick={() => setUi({ integrityOpen: true })}
+            className="flex w-full items-center gap-3 rounded-xl bg-positive/15 px-3 py-2.5 text-left ring-1 ring-positive/30 transition hover:bg-positive/20"
+          >
+            <BadgeCheck className="size-5 shrink-0 text-[#7fd1aa]" />
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[12.5px] font-semibold text-white">Al Corniche model validated</span>
+              <span className="block text-[11px] text-white/55">26 / 26 outputs match the workbook</span>
+            </span>
+          </button>
+        )}
         <div className="text-[10.5px] leading-relaxed text-white/35">
           Prototype · frontend only · session data stays in this browser tab.
         </div>

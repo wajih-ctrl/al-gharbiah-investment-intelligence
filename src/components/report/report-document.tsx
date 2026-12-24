@@ -5,8 +5,9 @@ import { RankBars } from "@/components/charts/viz";
 import { Rich } from "@/components/ai/answer-view";
 import { BRAND_IMAGES, type Project, type Scenario } from "@/lib/data/projects";
 import { riskRegister, tornado } from "@/lib/analysis";
-import { num, pct, sar } from "@/lib/format";
+import { fieldDisplay, num, pct, sar } from "@/lib/format";
 import { ask, leverSummary } from "@/lib/insights";
+import { drivers as driversOf, fieldChanges } from "@/lib/changes";
 import { COMPARE_ROWS, fmtDelta, fmtMetric, METRICS } from "@/lib/metrics";
 import { baseResult, scenarioAssumptions, scenarioResult } from "@/lib/results";
 import { costBuildUp } from "@/lib/series";
@@ -74,6 +75,11 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
   const costs = costBuildUp(r, a.development.gfa);
   const has = (id: SectionId) => config.sections.includes(id);
   const validated = project.engine === "corniche";
+  const hasHotel = project.baseAssumptions.hotel.keys > 0;
+  const hasOffice = project.baseAssumptions.office.nla > 0;
+  const hasResi = 1 - project.baseAssumptions.development.hotelShare - project.baseAssumptions.development.officeShare > 1e-6;
+  const scChanges = fieldChanges(project, sc);
+  const scDrivers = driversOf(project, sc).items;
   const dateStr = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   const pages: ReactNode[] = [];
@@ -263,7 +269,7 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
               <div className="mt-3 space-y-0.5 text-[9.5px] text-[#6d758f]">
                 {compare.map((s) => (
                   <div key={s.id}>
-                    <span className="font-semibold text-[#161c2d]">{s.code}</span> — {s.isBase ? "Workbook base case" : leverSummary(s.levers, s.overrides)}
+                    <span className="font-semibold text-[#161c2d]">{s.code}</span> — {s.isBase ? (validated ? "Workbook base case" : "Base case (illustrative)") : leverSummary(s.levers, s.overrides)}
                   </div>
                 ))}
               </div>
@@ -399,6 +405,21 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
               ))}
             </tbody>
           </table>
+          {board.recommendations && board.recommendations.length > 0 && (
+            <div className="mt-4 rounded-lg border-l-[3px] border-[#161c2d] bg-[#f5f3ee] px-4 py-3">
+              <div className="mb-1.5 text-[9.5px] font-bold tracking-[0.16em] text-[#161c2d] uppercase">Recommendations & alternatives</div>
+              <ul className="space-y-1 text-[10.5px] leading-snug text-[#2d3550]">
+                {board.recommendations.map((b) => (
+                  <li key={b} className="flex gap-2">
+                    <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[#161c2d]" />
+                    <span>
+                      <Rich text={b} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="mt-3 text-[9px] text-[#6d758f]">Simulated AI — commentary is generated deterministically from the platform engine&apos;s outputs.</p>
         </>
       ),
@@ -412,32 +433,79 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
         <>
           <H kicker="Appendix A">Key assumptions — Scenario {sc.code}</H>
           <div className="grid grid-cols-2 gap-x-8 text-[10px]">
-            {[
-              ["Land value", `SAR ${num(a.development.landRate)}/sqm`],
-              ["Residential construction", `SAR ${num(a.development.resiCost)}/sqm`],
-              ["Hotel construction", `SAR ${num(a.development.hotelCost)}/sqm`],
-              ["Office construction", `SAR ${num(a.development.officeCost)}/sqm`],
-              ["Contingency", pct(a.development.contingencyPct, 1)],
-              ["Development management fee", pct(a.development.dmfPct, 1)],
-              ["Off-plan price (first year)", `SAR ${num(a.residential.offPlanPrice)}/sqm`],
-              ["Units sold off-plan", pct(a.residential.offPlanShare, 0)],
-              ["Completed-unit premium", pct(a.residential.postDevPremium, 2)],
-              ["Hotel ADR / occupancy", `SAR ${num(a.hotel.adr)} · ${pct(a.hotel.occupancyY1, 0)}→${pct(a.hotel.occupancyY3, 0)}`],
-              ["Office rent", `SAR ${num(a.office.rent)}/sqm/yr`],
-              ["Borrowing rate", pct(a.financing.saibor + a.financing.margin, 2)],
-              ["Exit cap rate", pct(a.financing.exitCapRate, 2)],
-              ["Incentive", `${pct(a.financing.developerShare, 0)} above ${pct(a.financing.hurdleRate, 0)} hurdle`],
-            ].map(([k, v]) => (
+            {(
+              [
+                ["Land value", `SAR ${num(a.development.landRate)}/sqm`, true],
+                ["Residential construction", `SAR ${num(a.development.resiCost)}/sqm`, hasResi],
+                ["Hotel construction", `SAR ${num(a.development.hotelCost)}/sqm`, hasHotel],
+                ["Office construction", `SAR ${num(a.development.officeCost)}/sqm`, hasOffice],
+                ["Contingency", pct(a.development.contingencyPct, 1), true],
+                ["Development management fee", pct(a.development.dmfPct, 1), true],
+                ["Off-plan price (first year)", `SAR ${num(a.residential.offPlanPrice)}/sqm`, hasResi],
+                ["Units sold off-plan", pct(a.residential.offPlanShare, 0), hasResi],
+                ["Completed-unit premium", pct(a.residential.postDevPremium, 2), hasResi],
+                ["Hotel ADR / occupancy", `SAR ${num(a.hotel.adr)} · ${pct(a.hotel.occupancyY1, 0)}→${pct(a.hotel.occupancyY3, 0)}`, hasHotel],
+                ["Office rent", `SAR ${num(a.office.rent)}/sqm/yr`, hasOffice],
+                ["Borrowing rate", pct(a.financing.saibor + a.financing.margin, 2), true],
+                ["Exit cap rate", pct(a.financing.exitCapRate, 2), hasHotel || hasOffice],
+                ["Incentive", `${pct(a.financing.developerShare, 0)} above ${pct(a.financing.hurdleRate, 0)} hurdle`, true],
+              ] as [string, string, boolean][]
+            )
+              .filter(([, , show]) => show)
+              .map(([k, v]) => (
               <div key={k} className="flex justify-between border-b border-[#efece4] py-1">
                 <span className="text-[#6d758f]">{k}</span>
                 <span className="font-semibold tabular">{v}</span>
               </div>
             ))}
           </div>
-          <div className="mt-4 rounded-md bg-[#f5f3ee] px-3 py-2 text-[10px]">
-            <span className="font-semibold">Scenario levers: </span>
-            {sc.isBase ? "None — workbook base case." : leverSummary(sc.levers, sc.overrides)}
-          </div>
+          <div className="mt-5 text-[9.5px] font-bold tracking-[0.16em] text-[#b8892a] uppercase">Changes from the base case</div>
+          {scDrivers.length === 0 ? (
+            <p className="mt-1 text-[10px] text-[#6d758f]">None — Scenario {sc.code} uses the {validated ? "workbook" : "illustrative"} base case assumptions.</p>
+          ) : (
+            <>
+              <table className="mt-1.5 w-full text-[9.5px]">
+                <thead>
+                  <tr className="border-b-2 border-[#161c2d] text-[8.5px] tracking-[0.08em] text-[#6d758f] uppercase">
+                    <th className="py-1 text-left font-semibold">Assumption</th>
+                    <th className="py-1 text-right font-semibold">Original</th>
+                    <th className="py-1 text-right font-semibold">Revised</th>
+                    <th className="py-1 text-right font-semibold">How</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scChanges.map((c) => (
+                    <tr key={c.id} className="border-b border-[#efece4]">
+                      <td className="py-0.5">{c.field.label}</td>
+                      <td className="py-0.5 text-right text-[#6d758f] tabular">{fieldDisplay(c.base, c.field.format)}</td>
+                      <td className="py-0.5 text-right font-semibold tabular">{fieldDisplay(c.value, c.field.format)}</td>
+                      <td className="py-0.5 text-right text-[#6d758f]">{c.via === "edit" ? "Edited" : c.via === "both" ? "Edited + lever" : "Lever"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <table className="mt-3 w-full text-[9.5px]">
+                <thead>
+                  <tr className="border-b-2 border-[#161c2d] text-[8.5px] tracking-[0.08em] text-[#6d758f] uppercase">
+                    <th className="py-1 text-left font-semibold">Impact of each change</th>
+                    <th className="py-1 text-right font-semibold">Equity IRR</th>
+                    <th className="py-1 text-right font-semibold">NPV</th>
+                    <th className="py-1 text-right font-semibold">Dev. cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scDrivers.map((d) => (
+                    <tr key={d.id} className="border-b border-[#efece4]">
+                      <td className="py-0.5">{d.label}</td>
+                      <td className={cn("py-0.5 text-right font-semibold tabular", d.dIrr >= 0 ? "text-[#2f7d5b]" : "text-[#b4452c]")}>{fmtDelta(d.dIrr, "pct")}</td>
+                      <td className="py-0.5 text-right tabular">{fmtDelta(d.dNpv, "sarM")}</td>
+                      <td className="py-0.5 text-right tabular">{Math.abs(d.dTdc) < 5e4 ? "–" : fmtDelta(d.dTdc, "sarM")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </>
       ),
     });
@@ -452,7 +520,7 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
           <div className="space-y-2 text-[10.5px] leading-[1.6] text-[#2d3550]">
             {validated ? (
               <p>
-                Inputs are taken from <strong>Al Corniche Project_20261218.xlsm</strong>. Results are calculated by the platform engine, which reproduces the workbook&apos;s 85-month cash-flow model; all 26 headline outputs reconcile to the workbook (IRRs within 0.0001%).
+                Inputs are taken from <strong>Al Corniche Project_20261218.xlsm</strong>. Results are calculated by the platform engine, which reproduces the workbook&apos;s monthly cash-flow model (85 periods: Month 0 for the land contribution plus 84 months, January 2027 – December 2033); all 26 headline outputs reconcile to the workbook (IRRs within 0.0001%).
               </p>
             ) : (
               <p>
@@ -473,8 +541,9 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
   const chunks: { key: string; node: ReactNode }[][] = [];
   for (const b of body) {
     const last = chunks[chunks.length - 1];
-    const solo = ["summary", "comparison", "cashflow", "overview"].includes(b.key);
-    if (!last || solo || last.length >= 2 || ["summary", "comparison", "cashflow", "overview"].includes(last[0].key)) chunks.push([b]);
+    const SOLO = ["summary", "comparison", "cashflow", "overview", "ai", "assumptions"];
+    const solo = SOLO.includes(b.key);
+    if (!last || solo || last.length >= 2 || SOLO.includes(last[0].key)) chunks.push([b]);
     else last.push(b);
   }
   const total = chunks.length + 1;

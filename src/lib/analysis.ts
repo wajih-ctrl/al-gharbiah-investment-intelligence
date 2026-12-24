@@ -1,7 +1,9 @@
 import type { Project, Scenario } from "./data/projects";
 import type { ModelResult } from "./engine/types";
-import { LEVER_BY_KEY, LEVER_DEFS, type LeverKey, type Levers } from "./levers";
+import { LEVER_BY_KEY, type LeverKey, type Levers } from "./levers";
 import { scenarioResult } from "./results";
+import { drivers } from "./changes";
+import { unitWords } from "./data/projects";
 import { pct, sar } from "./format";
 
 type Sc = Pick<Scenario, "levers" | "overrides">;
@@ -90,30 +92,11 @@ export interface AttributionStep {
 
 /** Sequential attribution of equity-IRR change from base to scenario. */
 export function attribution(project: Project, sc: Sc): { base: number; final: number; steps: AttributionStep[] } {
-  const baseIrr = scenarioResult(project, { levers: { ...sc.levers, ...zero() }, overrides: {} }).metrics.equityIrr;
-  // Same order as scenarioAssumptions: detailed edits first, then each lever on top.
-  let current: Sc = { levers: zero(), overrides: sc.overrides };
-  let prev = baseIrr;
-  const steps: AttributionStep[] = [];
-  const hasOverrides = Object.values(sc.overrides ?? {}).some((g) => g && Object.keys(g).length);
-  if (hasOverrides) {
-    const v = scenarioResult(project, current).metrics.equityIrr;
-    steps.push({ label: "Detailed assumption edits", delta: v - prev });
-    prev = v;
-  }
-  for (const d of LEVER_DEFS) {
-    if (!sc.levers[d.key]) continue;
-    current = { ...current, levers: { ...current.levers, [d.key]: sc.levers[d.key] } };
-    const v = scenarioResult(project, current).metrics.equityIrr;
-    steps.push({ label: d.label, delta: v - prev });
-    prev = v;
-  }
-  return { base: baseIrr, final: prev, steps };
+  // One step per hand-edited assumption, then one per lever — the same breakdown the AI explains.
+  const d = drivers(project, sc);
+  return { base: d.base.equityIrr, final: d.final.equityIrr, steps: d.items.map((x) => ({ label: x.kind === "edit" ? x.short : x.short, delta: x.dIrr })) };
 }
 
-function zero(): Levers {
-  return Object.fromEntries(LEVER_DEFS.map((d) => [d.key, 0])) as unknown as Levers;
-}
 
 export interface Risk {
   id: string;
@@ -144,7 +127,7 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
     category: "Market",
     likelihood: postShare > 0.55 ? 4 : 3,
     impact: 5,
-    evidence: `${pct(resiShare, 0)} of project inflows come from apartment sales; ${pct(postShare, 0)} of sales value is realised only after completion (2031–32).`,
+    evidence: `${pct(resiShare, 0)} of project inflows come from ${unitWords(project).many} sales; ${pct(postShare, 0)} of sales value is realised only after completion (2031–32).`,
     mitigation: "Phase launches and pre-sell more units, or secure bulk / institutional buyers ahead of completion.",
   });
   push({

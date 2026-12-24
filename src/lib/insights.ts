@@ -10,7 +10,9 @@ import type { ModelMetrics } from "./engine/types";
 import { attribution, riskRegister, solveLever, tornado, type Risk, type TornadoRow } from "./analysis";
 import { activeLevers, countOverrides, formatLever, LEVER_DEFS, type LeverKey, type Levers } from "./levers";
 import { multiple, pct, sar } from "./format";
-import { baseResult, scenarioResult } from "./results";
+import { baseResult, scenarioAssumptions, scenarioResult } from "./results";
+import { driverLine, drivers, type Driver } from "./changes";
+import { unitWords } from "./data/projects";
 
 export type IntentId =
   | "drivers"
@@ -46,6 +48,8 @@ export interface Answer {
   headline: string;
   paragraphs: string[];
   bullets?: string[];
+  /** Management recommendations and alternatives */
+  recommendations?: string[];
   metrics?: AnswerMetric[];
   visual?: AnswerVisual;
   followUps: { label: string; intent: IntentId; params?: AskParams }[];
@@ -88,7 +92,7 @@ const toneOf = (v: number, up = true): "pos" | "neg" | "flat" => (Math.abs(v) < 
 const scLabel = (s: Scenario) => `Scenario ${s.code} — ${s.name}`;
 const changed = (xs: [string, number][]) => xs.filter(([, v]) => Math.abs(v) >= 5e4).map(([k, v]) => `${k} ${dM(v)}`).join(", ");
 const withLevers = (s: Scenario, p: Partial<Levers>) => ({ levers: { ...s.levers, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, (s.levers[k as LeverKey] ?? 0) + (v as number)])) } as Levers, overrides: s.overrides });
-const SRC_ENGINE = "Platform engine · 85-month cash flow reconciled to Al Corniche Project_20261218.xlsm";
+const SRC_ENGINE = "Platform engine · 85 monthly periods (Month 0 + 84 months) reconciled to Al Corniche Project_20261218.xlsm";
 const SRC_SIMPLE = "Simplified illustrative engine (not workbook-validated)";
 
 function headlineMetrics(m: ModelMetrics, b?: ModelMetrics): AnswerMetric[] {
@@ -104,6 +108,84 @@ function headlineMetrics(m: ModelMetrics, b?: ModelMetrics): AnswerMetric[] {
     row("MoIC", m.moic, b?.moic, (x) => multiple(x), (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}x`),
     row("Peak debt", m.peakDebt, b?.peakDebt, (x) => sar(x, { unit: "M" }), dM, false),
   ];
+}
+
+type Topic = "cost" | "rate" | "price" | "delay" | "hotel" | "office" | "exit" | "funding" | "other";
+const TOPIC_OF_LEVER: Record<LeverKey, Topic> = {
+  constructionCostPct: "cost",
+  delayMonths: "delay",
+  resiPricePct: "price",
+  offPlanSharePts: "price",
+  hotelOccupancyPts: "hotel",
+  hotelAdrPct: "hotel",
+  officeRentPct: "office",
+  interestBps: "rate",
+  exitCapBps: "exit",
+};
+function topicOf(d: Driver): Topic {
+  if (d.lever) return TOPIC_OF_LEVER[d.lever];
+  const k = d.field?.key ?? "";
+  const g = d.field?.group;
+  if (/Cost$|Rate$|Pct$/.test(k) && g === "development" && k !== "landRate") return "cost";
+  if (k === "constructionDuration" || k === "designDuration") return "delay";
+  if (g === "residential") return "price";
+  if (g === "hotel") return "hotel";
+  if (g === "office") return "office";
+  if (["saibor", "margin", "bankFeePct"].includes(k)) return "rate";
+  if (["exitCapRate", "exitNoiGrowth"].includes(k)) return "exit";
+  if (g === "financing") return "funding";
+  return "other";
+}
+const TOPIC_REC: Record<Topic, string> = {
+  cost: "**Construction cost** — tender core & shell as a lump-sum / guaranteed-maximum-price contract, value-engineer the hotel fit-out (the highest cost per sqm) and keep contingency at 5% or more until tender returns are in.",
+  rate: "**Interest rate** — hedge 50–75% of the facility with an interest-rate swap or cap before first drawdown, negotiate the margin, and size the facility with 10–15% headroom over modelled peak debt.",
+  price: "**Sales pricing** — soft-launch a first phase to test price points, protect value with phased releases rather than discounts, and track absorption against the plan each quarter.",
+  delay: "**Programme** — appoint the contractor early (ECI), pre-order long-lead items and secure liquidated damages that cover at least the extra interest of a delay.",
+  hotel: "**Hotel** — seek an operator performance test or key-money contribution, and benchmark the occupancy ramp-up against comparable Jeddah openings.",
+  office: "**Offices** — target a pre-let with an anchor tenant before completion and stagger lease expiries.",
+  exit: "**Exit** — keep alternative exits open (REIT sale, forward sale, extended hold) and test the cap rate against recent Saudi hospitality and office transactions.",
+  funding: "**Funding structure** — confirm equity commitments and drawdown timing with co-investors before financial close.",
+  other: "**Assumption evidence** — support every edited assumption with market evidence or a quote before investment committee.",
+};
+
+/** Recommendations and alternatives tailored to what the scenario changes and its current returns. */
+function recommend(ctx: InsightContext, ds: Driver[], extraTopics: Topic[] = []): string[] {
+  const { project, focus } = ctx;
+  const m = scenarioResult(project, focus).metrics;
+  const bm = baseResult(project).metrics;
+  const hurdle = project.baseAssumptions.financing.hurdleRate;
+  const out: string[] = [];
+  // Topics: the adverse changes first (largest IRR loss), then any extra topics asked about
+  const adverse = [...ds].filter((d) => d.dIrr < -1e-5).sort((a, b) => a.dIrr - b.dIrr);
+  const topics: Topic[] = [];
+  for (const d of adverse) if (!topics.includes(topicOf(d))) topics.push(topicOf(d));
+  for (const t of extraTopics) if (!topics.includes(t)) topics.push(t);
+  for (const t of topics.slice(0, 3)) out.push(TOPIC_REC[t]);
+  // Quantified alternatives
+  const worst = adverse[0];
+  if (worst) out.push(`**Biggest lever to recover value:** reversing “${worst.label}” alone would add back about ${pts(-worst.dIrr)} of equity IRR and ${dM(-worst.dNpv).replace("+", "")} of NPV.`);
+  const target = m.equityIrr < hurdle ? hurdle : !focus.isBase && m.equityIrr < bm.equityIrr - 1e-4 ? bm.equityIrr : null;
+  if (target !== null) {
+    const price = solveLever(project, focus, "resiPricePct", target, focus.levers.resiPricePct, focus.levers.resiPricePct + 40, 1);
+    const cost = solveLever(project, focus, "constructionCostPct", target, focus.levers.constructionCostPct, focus.levers.constructionCostPct - 40, 1);
+    const what = target === hurdle ? `reach the ${pct(hurdle, 0)} hurdle` : `restore the base case IRR of ${pct(bm.equityIrr, 2)}`;
+    const alts = [
+      price !== null ? `residential prices about ${(price - focus.levers.resiPricePct).toFixed(1)}% higher` : null,
+      cost !== null ? `construction costs about ${Math.abs(cost - focus.levers.constructionCostPct).toFixed(1)}% lower` : null,
+    ].filter(Boolean);
+    if (alts.length) out.push(`**Alternatives:** to ${what}, the scheme would need ${alts.join(", or ")} — either on its own.`);
+  } else if (m.equityIrr >= hurdle) {
+    const be = solveLever(project, focus, "constructionCostPct", hurdle, focus.levers.constructionCostPct, focus.levers.constructionCostPct + 100);
+    if (be !== null) out.push(`**Headroom:** equity IRR stays above the ${pct(hurdle, 0)} hurdle until construction costs rise a further ${(be - focus.levers.constructionCostPct).toFixed(1)}%.`);
+  }
+  return out;
+}
+
+/** "Scenario G includes: …" — so what-if answers always state the starting point in full. */
+function startingPoint(ctx: InsightContext, ds: Driver[]): string | null {
+  const { focus } = ctx;
+  if (focus.isBase || ds.length === 0) return null;
+  return `**Starting point — Scenario ${focus.code} already includes ${ds.length} change${ds.length > 1 ? "s" : ""} vs the base case:** ${ds.map((d) => `${d.label} (${pts(d.dIrr)})`).join("; ")}. The figures below are measured on top of these.`;
 }
 
 let seq = 0;
@@ -148,7 +230,20 @@ export function route(text: string, ctx: InsightContext): { intent: IntentId; pa
 // ---------------------------------------------------------------- answers
 
 export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {}, question?: string): Answer {
+  const ans = answer(ctx, intent, params, question);
+  const ds = drivers(ctx.project, ctx.focus).items;
+  const start = startingPoint(ctx, ds);
+  if (start && !["explain", "best", "board"].includes(ans.intent)) ans.paragraphs = [start, ...ans.paragraphs];
+  if (!ans.recommendations && ["drivers", "risks", "hotel", "exit", "delay", "prices", "financing", "construction"].includes(ans.intent)) {
+    const extra: Record<string, Topic[]> = { construction: ["cost"], prices: ["price"], financing: ["rate", "funding"], hotel: ["hotel"], exit: ["exit"], delay: ["delay"], risks: ["price", "cost"], drivers: [] };
+    ans.recommendations = recommend(ctx, ds, extra[ans.intent]);
+  }
+  return ans;
+}
+
+function answer(ctx: InsightContext, intent: IntentId, params: AskParams = {}, question?: string): Answer {
   const { project, focus } = ctx;
+  const sa = scenarioAssumptions(project, focus);
   const base = ctx.scenarios.find((s) => s.isBase) ?? focus;
   const r = scenarioResult(project, focus);
   const m = r.metrics;
@@ -171,7 +266,7 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
         paragraphs: [
           `Starting from an equity IRR of **${pct(m.equityIrr, 2)}** in ${scLabel(focus)}, I flexed each input independently and re-ran the full monthly model ${rows.length * 2} times.`,
           `**${d1.label}** matters most (${d1.lowLabel}: ${pct(d1.low, 1)} · ${d1.highLabel}: ${pct(d1.high, 1)}), followed by **${d2?.label.toLowerCase()}** (range ${(d2?.range * 100).toFixed(1)} pts)${d3 ? ` and **${d3.label.toLowerCase()}** (${(d3.range * 100).toFixed(1)} pts)` : ""}.`,
-          `The reason is structural: **${pct(salesShare, 0)} of project inflows come from apartment sales**, and ${pct(m.postDevRevenue / Math.max(1, m.totalSalesRevenue), 0)} of that sales value is only realised after completion — so price and cost assumptions flow almost one-for-one into the equity return, amplified by ${pct(m.loanToCost, 0)} loan-to-cost leverage.`,
+          `The reason is structural: **${pct(salesShare, 0)} of project inflows come from ${unitWords(project).one === "unit" ? "residential" : unitWords(project).one.split(" ")[0]} sales**, and ${pct(m.postDevRevenue / Math.max(1, m.totalSalesRevenue), 0)} of that sales value is only realised after completion — so price and cost assumptions flow almost one-for-one into the equity return, amplified by ${pct(m.loanToCost, 0)} loan-to-cost leverage.`,
         ],
         bullets: [
           `Least sensitive: ${rows.at(-1)?.label.toLowerCase()} (range ${((rows.at(-1)?.range ?? 0) * 100).toFixed(2)} pts).`,
@@ -202,7 +297,7 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
             ? `**Break-even:** costs can rise by about **${(be - focus.levers.constructionCostPct).toFixed(1)}%** before equity IRR falls to the ${pct(hurdle, 0)} incentive hurdle.`
             : `Equity IRR stays above the ${pct(hurdle, 0)} hurdle even with a very large cost overrun in this scenario.`,
         ],
-        bullets: offset !== null && p > 0 ? [`To fully offset a ${p}% overrun, residential prices would need to rise by about ${(offset - focus.levers.resiPricePct).toFixed(1)}%.`, "Mitigation: lump-sum EPC for core & shell; value-engineer the hotel fit-out."] : undefined,
+        bullets: offset !== null && p > 0 ? [`To fully offset a ${p}% overrun, residential prices would need to rise by about ${(offset - focus.levers.resiPricePct).toFixed(1)}%.`] : undefined,
         metrics: headlineMetrics(s, m),
         followUps: [
           { label: "Create this as a scenario", intent: "construction", params: { pct: p } },
@@ -274,7 +369,7 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
         ...common,
         headline: `${high.length ? `${high.length} high-severity risk${high.length > 1 ? "s" : ""}` : "No high-severity risks"} — the largest is ${risks[0].title.toLowerCase()}.`,
         paragraphs: [
-          `I scored ${risks.length} risks on likelihood × impact using the live outputs of ${scLabel(focus)}. The profile is typical of a **for-sale-led mixed-use scheme**: value is concentrated in apartment sales and construction delivery, while financing risk is contained by the cash sweep.`,
+          `I scored ${risks.length} risks on likelihood × impact using the live outputs of ${scLabel(focus)}. The profile is typical of a **for-sale-led ${project.type.toLowerCase()} scheme**: value is concentrated in ${unitWords(project).many} sales and construction delivery, while financing risk is contained by the cash sweep.`,
           `${risks[0].evidence}`,
         ],
         visual: { type: "risks", risks },
@@ -294,19 +389,24 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
       const am = scenarioResult(project, ref).metrics;
       const om = scenarioResult(project, other).metrics;
       const att = other.isBase ? attribution(project, ref) : null;
-      const changes = activeLevers(ref.levers).map((d) => `${d.label} ${formatLever(d, ref.levers[d.key])}`);
-      const otherChanges = activeLevers(other.levers).map((d) => `${d.label} ${formatLever(d, other.levers[d.key])}`);
+      const refDs = drivers(project, ref).items;
+      const otherDs = other.isBase ? [] : drivers(project, other).items;
       const dIrr = am.equityIrr - om.equityIrr;
+      const n = refDs.length;
       return {
         ...common,
         question: question ?? `Explain the differences between scenario ${other.code} and ${ref.code}`,
         headline: `${scLabel(ref)} ${dIrr < 0 ? "returns" : "adds"} ${Math.abs(dIrr * 100).toFixed(2)} pts ${dIrr < 0 ? "less" : "more"} equity IRR than ${other.code} (${pct(am.equityIrr, 2)} vs ${pct(om.equityIrr, 2)}).`,
         paragraphs: [
-          `**What changed:** ${changes.length ? changes.join("; ") : "detailed assumption edits only"}${otherChanges.length ? `, compared with ${other.code} (${otherChanges.join("; ")})` : ` compared with the ${other.isBase ? "workbook base case" : other.name}`}.`,
+          n
+            ? `**What changed:** Scenario ${ref.code} differs from the base case in **${n} assumption${n > 1 ? "s" : ""}**. Each is listed below with its own impact, layered in the order the model applies them (detailed edits first, then levers), so the individual impacts add up to the total.${otherDs.length ? ` For reference, ${other.code} itself changes ${otherDs.map((d) => d.label).join("; ")}.` : ""}`
+            : `**What changed:** Scenario ${ref.code} uses base case assumptions throughout${otherDs.length ? `, while ${other.code} changes ${otherDs.map((d) => d.label).join("; ")}` : ""}.`,
           `**Cost & funding:** ${changed([["development cost", am.totalDevelopmentCost - om.totalDevelopmentCost], ["peak debt", am.peakDebt - om.peakDebt], ["interest", am.totalInterest - om.totalInterest]]) || "unchanged"}.`,
           `**Value:** ${changed([["sales value", am.totalSalesRevenue - om.totalSalesRevenue], ["operating NOI", am.totalNoi - om.totalNoi], ["exit value", am.terminalValue - om.terminalValue]]) || "gross value unchanged"}. Net profit to investors moves by **${dM(am.netProfit - om.netProfit)}** and NPV @ 10% by **${dM(am.npv - om.npv)}**.`,
           `**Timing:** payback month ${isFinite(am.paybackMonth) ? am.paybackMonth : "—"} vs ${isFinite(om.paybackMonth) ? om.paybackMonth : "—"}; the developer incentive changes by ${dM(am.incentive - om.incentive)} because it is linked to value created above the ${pct(hurdle, 0)} hurdle.`,
         ],
+        bullets: refDs.map(driverLine),
+        recommendations: recommend({ ...ctx, focus: ref }, refDs),
         metrics: headlineMetrics(am, om),
         visual: att && att.steps.length > 0 ? { type: "attribution", base: att.base, final: att.final, steps: att.steps, baseLabel: `${other.code} base`, finalLabel: `${ref.code}` } : undefined,
         followUps: [
@@ -332,15 +432,15 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
       const ha = r.hotelAnnual;
       return {
         ...common,
-        headline: `The hotel creates ${sar(hc.revenue + hc.exitValue)} of value (NOI + share of exit) on a ${sar(hc.totalCost)} allocated cost — margin ${pct(hc.margin, 1)}.`,
+        headline: `The hotel creates ${sar(hc.revenue + hc.exitValue)} of value (NOI + share of exit) on a ${sar(hc.totalCost)} allocated cost — ${pct(hc.margin, 1)} profit on cost.`,
         paragraphs: [
           `The ${Math.round(m.hotelKeys)}-key hotel ramps from **${pct(ha[0]?.occupancy ?? 0, 0)} to ${pct(ha.at(-1)?.occupancy ?? 0, 0)} occupancy** with RevPAR rising from SAR ${Math.round(ha[0]?.revpar ?? 0)} to SAR ${Math.round(ha.at(-1)?.revpar ?? 0)}. NOI margin improves from ${pct(ha[0]?.margin ?? 0, 0)} to ${pct(ha.at(-1)?.margin ?? 0, 0)} as ramp-up costs fall away.`,
-          `Most of its value is realised at **exit** (${sar(hc.exitValue)} at the ${pct(project.baseAssumptions.financing.exitCapRate, 2)} cap rate) rather than during the short hold. That is why hotel inputs move equity IRR less than residential prices: −10 pts occupancy → ${pct(occDown.equityIrr, 2)} (${pts(occDown.equityIrr - m.equityIrr)}); +10% ADR → ${pct(adrUp.equityIrr, 2)} (${pts(adrUp.equityIrr - m.equityIrr)}).`,
-          `Watch item: hotel construction is **SAR ${Math.round(project.baseAssumptions.development.hotelCost).toLocaleString()}/sqm** — ${(project.baseAssumptions.development.hotelCost / project.baseAssumptions.development.resiCost).toFixed(1)}× the residential rate — so the hotel is the component most exposed to cost overruns per sqm.`,
+          `Most of its value is realised at **exit** (${sar(hc.exitValue)} at the ${pct(sa.financing.exitCapRate, 2)} cap rate) rather than during the short hold. That is why hotel inputs move equity IRR less than residential prices: −10 pts occupancy → ${pct(occDown.equityIrr, 2)} (${pts(occDown.equityIrr - m.equityIrr)}); +10% ADR → ${pct(adrUp.equityIrr, 2)} (${pts(adrUp.equityIrr - m.equityIrr)}).`,
+          `Watch item: hotel construction is **SAR ${Math.round(sa.development.hotelCost).toLocaleString()}/sqm** — ${(sa.development.hotelCost / sa.development.resiCost).toFixed(1)}× the residential rate — so the hotel is the component most exposed to cost overruns per sqm.`,
         ],
         metrics: [
           { label: "Hotel revenue (hold)", value: sar(m.hotelRevenue) },
-          { label: "Hotel NOI (hold)", value: sar(m.hotelNoi) },
+          { label: "Hotel NOI received", value: sar(hc.revenue) },
           { label: "Stabilised RevPAR", value: `SAR ${Math.round(ha.at(-1)?.revpar ?? 0)}` },
           { label: "Exit value share", value: sar(hc.exitValue) },
         ],
@@ -354,7 +454,7 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
     case "financing": {
       const up = scenarioResult(project, withLevers(focus, { interestBps: 200 })).metrics;
       const dn = scenarioResult(project, withLevers(focus, { interestBps: -100 })).metrics;
-      const f = project.baseAssumptions.financing;
+      const f = sa.financing;
       return {
         ...common,
         headline: `Returns are relatively insensitive to rates: +200 bps${focus.isBase ? "" : ` on Scenario ${focus.code}`} costs ${Math.abs((up.equityIrr - m.equityIrr) * 100).toFixed(2)} pts of equity IRR.`,
@@ -386,7 +486,7 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
         ...common,
         headline: `Exit proceeds of ${sar(m.terminalValue)} are ${pct(m.terminalValue / m.totalInflows, 0)} of total inflows; ±50 bps on the cap rate moves equity IRR by ~${(((dn.equityIrr - up.equityIrr) / 2) * 100).toFixed(2)} pts.`,
         paragraphs: [
-          `The hotel and offices are valued at the end of the hold on forward NOI (${sar(m.exitNoi * (1 + project.baseAssumptions.financing.exitNoiGrowth))}) capitalised at **${pct(project.baseAssumptions.financing.exitCapRate + focus.levers.exitCapBps / 10000, 2)}**.`,
+          `The hotel and offices are valued at the end of the hold on forward NOI (${sar(m.exitNoi * (1 + sa.financing.exitNoiGrowth))}) capitalised at **${pct(sa.financing.exitCapRate, 2)}**.`,
           `At +50 bps the exit value falls by ${dM(up.terminalValue - m.terminalValue).replace("-", "").replace("−", "")} and equity IRR to ${pct(up.equityIrr, 2)}; at −50 bps it rises to ${pct(dn.equityIrr, 2)}. Because the exit lands in the final month, it affects IRR less than an equivalent amount of earlier sales cash.`,
         ],
         metrics: [
@@ -423,16 +523,19 @@ export function ask(ctx: InsightContext, intent: IntentId, params: AskParams = {
       const risks = riskRegister(r, baseResult(project), project).slice(0, 3);
       const rows = tornado(project, focus).slice(0, 2);
       const above = m.equityIrr >= hurdle;
+      const ds = drivers(project, focus).items;
       return {
         ...common,
         headline: `${project.name} — ${scLabel(focus)}: ${pct(m.equityIrr, 1)} equity IRR, ${sar(m.npv)} NPV, ${multiple(m.moic)} equity multiple.`,
         paragraphs: [
           `**Investment case.** A ${project.investmentPeriod}-year ${project.type.toLowerCase()} development in ${project.location} with total development cost of **${sar(m.totalDevelopmentCost)}**, funded by ${sar(m.equity)} of equity and peak bank debt of ${sar(m.peakDebt)} (${pct(m.loanToCost, 0)} LTC).`,
           `**Returns.** Equity IRR of **${pct(m.equityIrr, 2)}** after fees and developer incentive (project IRR ${pct(m.projectIrr, 2)}), ${above ? "above" : "below"} the ${pct(hurdle, 0)} hurdle. Investors receive ${sar(m.distributions)} for net profit of ${sar(m.netProfit)}; payback in month ${isFinite(m.paybackMonth) ? m.paybackMonth : "—"}.${!focus.isBase ? ` Versus the base case: ${pts(m.equityIrr - bm.equityIrr)} IRR, ${dM(m.npv - bm.npv)} NPV.` : ""}`,
+          ...(ds.length ? [`**Scenario assumptions.** ${scLabel(focus)} changes ${ds.length} assumption${ds.length > 1 ? "s" : ""} from the base case: ${ds.map((d) => `${d.label} (${pts(d.dIrr)} IRR, ${dM(d.dNpv)} NPV)`).join("; ")}.`] : []),
           `**What drives it.** ${rows.map((x) => `${x.label} (±10% ⇒ ${(x.range * 100).toFixed(1)}-pt IRR range)`).join(" and ")}.`,
           `**Indicative view (simulated).** ${above ? "The scheme clears the return hurdle with headroom; proceed to detailed design subject to the conditions below." : "Returns are below hurdle in this scenario; re-examine pricing, cost plan and phasing before committing capital."}`,
         ],
         bullets: risks.map((x) => `${x.title} — ${x.mitigation}`),
+        recommendations: recommend(ctx, ds, ["price", "cost"]),
         metrics: headlineMetrics(m, focus.isBase ? undefined : bm),
         followUps: [
           { label: "Which scenario performs best?", intent: "best" },

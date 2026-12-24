@@ -1,5 +1,6 @@
 "use client";
 
+import { Glossed } from "@/components/kit/term";
 import { Check, FileText, Plus, Sparkles, Star, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -19,16 +20,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { riskRegister } from "@/lib/analysis";
 import type { Scenario } from "@/lib/data/projects";
 import { ask, leverSummary, type Answer } from "@/lib/insights";
-import { formatLever, LEVER_DEFS } from "@/lib/levers";
+import { fieldChanges, irrelevantMetric, relevantFields } from "@/lib/changes";
+import { getValue } from "@/lib/fields";
 import { COMPARE_ROWS, fmtDelta, fmtMetric, METRICS, tone } from "@/lib/metrics";
 import { scenarioResult } from "@/lib/results";
 import { annualCashflow } from "@/lib/series";
-import { sar } from "@/lib/format";
+import { fieldDisplay, sar } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export default function ComparePage() {
-  const { project, scenarios, base, role } = useProjectPage();
+  const { project, scenarios, base, active, role } = useProjectPage();
   const stored = useApp((s) => (project ? s.compare[project.id] : undefined));
   const setCompare = useApp((s) => s.setCompare);
   const preferred = useApp((s) => (project ? s.preferred[project.id] : undefined));
@@ -43,6 +45,16 @@ export default function ComparePage() {
     if (valid.length >= 2) return valid;
     return scenarios.slice(0, Math.min(4, scenarios.length)).map((s) => s.id);
   }, [stored, scenarios]);
+
+  // Opening the page always brings in the base case and the active (e.g. newly created) scenario.
+  useEffect(() => {
+    if (!project || !base || !active) return;
+    const want = [base.id, ...(active.id !== base.id ? [active.id] : [])];
+    if (want.every((id) => ids.includes(id))) return;
+    const rest = ids.filter((id) => !want.includes(id));
+    setCompare(project.id, [...want, ...rest].slice(0, 4));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id, base?.id, active?.id]);
 
   useEffect(() => {
     if (!thinking) return;
@@ -89,7 +101,9 @@ export default function ComparePage() {
     return vals.reduce((a, b) => ((def.up ? b.v > a.v : b.v < a.v) ? b : a)).id;
   };
 
-  const leverRows = LEVER_DEFS.filter((d) => selected.some((s) => s.levers[d.key] !== 0));
+  const changedSel = selected.filter((s) => !s.isBase);
+  const changeMap = Object.fromEntries(changedSel.map((s) => [s.id, Object.fromEntries(fieldChanges(project, s).map((c) => [c.id, c]))]));
+  const changeRows = relevantFields(project).filter((f) => changedSel.some((s) => changeMap[s.id][`${f.group}.${f.key}`]));
 
   return (
     <Container className="space-y-6">
@@ -149,7 +163,7 @@ export default function ComparePage() {
                       </span>
                       <span className="truncate text-[14px] font-semibold text-navy-900">{s.name}</span>
                     </div>
-                    <div className="mt-1 truncate text-[11.5px] text-muted-foreground">{s.isBase ? "Workbook base case" : leverSummary(s.levers, s.overrides)}</div>
+                    <div className="mt-1 truncate text-[11.5px] text-muted-foreground">{s.isBase ? (project.engine === "corniche" ? "Workbook base case" : "Base case · illustrative") : leverSummary(s.levers, s.overrides)}</div>
                   </div>
                   {isPref ? (
                     <span className="flex shrink-0 items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[10.5px] font-bold text-gold-deep">
@@ -164,7 +178,7 @@ export default function ComparePage() {
                   )}
                 </div>
                 <div>
-                  <div className="text-[10.5px] tracking-wide text-muted-foreground uppercase">Equity IRR</div>
+                  <div className="text-[10.5px] tracking-wide text-muted-foreground uppercase"><Glossed text="Equity IRR" /></div>
                   <div className="flex items-baseline gap-2">
                     <span className="text-[30px] font-semibold tracking-tight text-navy-900">
                       <MetricValue value={m.equityIrr} format="pct" />
@@ -174,11 +188,11 @@ export default function ComparePage() {
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-[12px]">
                   <div>
-                    <div className="text-muted-foreground">NPV</div>
+                    <div className="text-muted-foreground"><Glossed text="NPV" /></div>
                     <div className="font-semibold tabular">{fmtMetric(m.npv, "sarM")}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground">MoIC</div>
+                    <div className="text-muted-foreground"><Glossed text="MoIC" /></div>
                     <div className="font-semibold tabular">{fmtMetric(m.moic, "x")}</div>
                   </div>
                   <div>
@@ -243,13 +257,13 @@ export default function ComparePage() {
                     {g.group}
                   </td>
                 </tr>
-                {g.keys.map((k) => {
+                {g.keys.filter((k) => !irrelevantMetric(project, k)).map((k) => {
                   const def = METRICS[k];
                   const rv = res[ref.id].metrics[k];
                   const b = best(k);
                   return (
                     <tr key={k} className="border-b border-border/60 hover:bg-muted/30">
-                      <td className="sticky left-0 bg-card px-5 py-2 font-medium text-navy-900">{def.label}</td>
+                      <td className="sticky left-0 bg-card px-5 py-2 font-medium text-navy-900"><Glossed text={def.label} /></td>
                       <td className="px-3 py-2 text-right tabular">
                         {b === ref.id && <span className="mr-1 text-gold">●</span>}
                         {fmtMetric(rv, def.format)}
@@ -280,32 +294,71 @@ export default function ComparePage() {
                 })}
               </tbody>
             ))}
-            <tbody>
-              <tr>
-                <td colSpan={2 + others.length} className="px-5 pt-4 pb-1.5 text-[11px] font-semibold tracking-[0.12em] text-gold-deep uppercase">
-                  Assumptions changed
-                </td>
-              </tr>
-              {leverRows.length === 0 && (
-                <tr>
-                  <td colSpan={2 + others.length} className="px-5 py-2 text-muted-foreground">
-                    No lever differences.
-                  </td>
-                </tr>
-              )}
-              {leverRows.map((d) => (
-                <tr key={d.key} className="border-b border-border/60">
-                  <td className="sticky left-0 bg-card px-5 py-2 font-medium text-navy-900">{d.label}</td>
-                  {[ref, ...others].map((s) => (
-                    <td key={s.id} className={cn("px-3 py-2 text-right tabular", s.levers[d.key] === 0 ? "text-muted-foreground" : "font-semibold")}>
-                      {s.levers[d.key] === 0 ? "Base" : formatLever(d, s.levers[d.key])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+
           </table>
         </div>
+      </Panel>
+
+      <Panel
+        title="Assumption changes — original vs revised"
+        description="Every assumption that differs from the base case, whether changed with a scenario lever or edited in the Financial Model."
+        badge={<Provenance kind={project.engine === "corniche" ? "workbook" : "illustrative"} detail={project.engine === "corniche" ? "Original values are the workbook base case." : "Original values are illustrative placeholders."} />}
+        bodyClassName="p-0"
+      >
+        {changedSel.length === 0 ? (
+          <p className="px-5 py-4 text-[13px] text-muted-foreground">Only the base case is selected — add a scenario to see its assumption changes.</p>
+        ) : changeRows.length === 0 ? (
+          <p className="px-5 py-4 text-[13px] text-muted-foreground">The selected scenarios use base case assumptions throughout.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-[12.5px]">
+              <thead>
+                <tr className="border-b bg-muted/40 text-[11px] tracking-wide text-muted-foreground uppercase">
+                  <th className="sticky left-0 bg-muted/40 px-5 py-2.5 text-left font-medium">Assumption</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Original · base case</th>
+                  {changedSel.map((s) => (
+                    <th key={s.id} className="px-3 py-2.5 text-right font-medium">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="size-2 rounded-full" style={{ background: s.color }} /> {s.code} · revised
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {changeRows.map((f) => {
+                  const id = `${f.group}.${f.key}`;
+                  const b = getValue(project.baseAssumptions, f);
+                  return (
+                    <tr key={id} className="border-b border-border/60 hover:bg-muted/30">
+                      <td className="sticky left-0 bg-card px-5 py-2">
+                        <div className="font-medium text-navy-900">{f.label}</div>
+                        <div className="text-[11px] text-muted-foreground capitalize">{f.group}</div>
+                      </td>
+                      <td className="px-3 py-2 text-right text-muted-foreground tabular">{fieldDisplay(b, f.format)}</td>
+                      {changedSel.map((s) => {
+                        const c = changeMap[s.id][id];
+                        if (!c) return <td key={s.id} className="px-3 py-2 text-right text-[11.5px] text-muted-foreground">= base</td>;
+                        const diff = f.format === "pct" ? `${c.value - b >= 0 ? "+" : "−"}${Math.abs((c.value - b) * 100).toFixed(2)} pts` : Math.abs(b) > 1e-9 ? `${c.value >= b ? "+" : "−"}${Math.abs(((c.value - b) / b) * 100).toFixed(1)}%` : "";
+                        return (
+                          <td key={s.id} className="px-3 py-2 text-right">
+                            <div className="font-semibold text-navy-900 tabular">{fieldDisplay(c.value, f.format)}</div>
+                            <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+                              <span className="tabular text-muted-foreground">{diff}</span>
+                              <span className={cn("rounded px-1 font-semibold", c.via === "edit" ? "bg-mint text-[#3f6f69]" : c.via === "both" ? "bg-gold-soft text-gold-deep" : "bg-navy-800/[0.07] text-navy-800")}>
+                                {c.via === "edit" ? "edited" : c.via === "both" ? "edited + lever" : "lever"}
+                              </span>
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
 
       <Panel title="Annual and cumulative cash flow" badge={<Provenance kind="calculated" />} description={`Net cash flow to investors by calendar year (SAR M) · variance against Scenario ${ref.code}`} bodyClassName="p-0">

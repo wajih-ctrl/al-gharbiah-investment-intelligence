@@ -107,17 +107,18 @@ export const FIELDS: FieldDef[] = [
 ];
 
 export const OUTPUTS: OutputDef[] = [
-  { group: "development", label: "Land value", metric: "landCost", format: "sarM" },
+  { group: "development", label: "Land value (= total equity)", metric: "landCost", format: "sarM" },
   { group: "development", label: "Hard cost", metric: "hardCost", format: "sarM" },
   { group: "development", label: "Total development cost", metric: "totalDevelopmentCost", format: "sarM" },
   { group: "residential", label: "Apartments", metric: "units", format: "num" },
   { group: "residential", label: "Off-plan revenue", metric: "offPlanRevenue", format: "sarM" },
   { group: "residential", label: "Post-completion revenue", metric: "postDevRevenue", format: "sarM" },
   { group: "hotel", label: "Hotel revenue (hold)", metric: "hotelRevenue", format: "sarM" },
-  { group: "hotel", label: "Hotel NOI (hold)", metric: "hotelNoi", format: "sarM" },
+  { group: "hotel", label: "Hotel NOI 2031–33 (before grace)", metric: "hotelNoi", format: "sarM" },
+  { group: "hotel", label: "Opening grace excluded", metric: "hotelGraceExcluded", format: "sarM" },
   { group: "hotel", label: "Exit value (all assets)", metric: "terminalValue", format: "sarM" },
-  { group: "office", label: "Lease revenue (hold)", metric: "officeRevenue", format: "sarM" },
-  { group: "office", label: "Total NOI (hold)", metric: "totalNoi", format: "sarM" },
+  { group: "office", label: "Lease revenue after vacancy (hold)", metric: "officeRevenue", format: "sarM" },
+  { group: "office", label: "Office NOI (hold)", metric: "officeNoi", format: "sarM" },
   { group: "office", label: "Exit NOI (annualised)", metric: "exitNoi", format: "sarM" },
   { group: "financing", label: "Equity", metric: "equity", format: "sarM" },
   { group: "financing", label: "Peak debt", metric: "peakDebt", format: "sarM" },

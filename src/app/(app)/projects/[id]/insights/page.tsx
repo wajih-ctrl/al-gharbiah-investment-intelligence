@@ -248,7 +248,7 @@ function InsightsPage() {
                         size="xs"
                         variant="ghost"
                         onClick={() => {
-                          const t = [m.answer.headline, ...m.answer.paragraphs, ...(m.answer.bullets ?? []).map((b) => `• ${b}`)].join("\n\n").replace(/\*\*/g, "");
+                          const t = [m.answer.headline, ...m.answer.paragraphs, ...(m.answer.bullets ?? []).map((b) => `• ${b}`), ...(m.answer.recommendations?.length ? ["Recommendations & alternatives", ...m.answer.recommendations.map((b) => `• ${b}`)] : [])].join("\n\n").replace(/\*\*/g, "");
                           navigator.clipboard?.writeText(t);
                           toast.success("Answer copied to clipboard");
                         }}

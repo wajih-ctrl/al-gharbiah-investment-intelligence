@@ -7,6 +7,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { fmtDelta, METRICS, tone, type MetricFormat, type MetricKey } from "@/lib/metrics";
 import type { ModelMetrics } from "@/lib/engine/types";
 import { cn } from "@/lib/utils";
+import { usePageEngine } from "./use-engine";
+import { GLOSSARY } from "./term";
+
+const glossFor = (label: string) =>
+  Object.entries(GLOSSARY)
+    .filter(([k]) => new RegExp(`\\b${k}\\b`).test(label))
+    .map(([k, v]) => ({ k, ...v }));
 
 /** Animated metric value. */
 export function MetricValue({ value, format, className, digits }: { value: number; format: MetricFormat; className?: string; digits?: number }) {
@@ -92,6 +99,7 @@ export function KpiCard({
   hero?: boolean;
   footer?: ReactNode;
 }) {
+  const engine = usePageEngine();
   const def = METRICS[metric];
   const d = base !== undefined ? value - base : undefined;
   return (
@@ -112,7 +120,12 @@ export function KpiCard({
           <TooltipContent className="max-w-64 text-xs">
             <div className="font-semibold">{def?.label}</div>
             <div className="opacity-85">{def?.help}</div>
-            {def?.cell && <div className="mt-1 font-mono text-[10px] opacity-70">Workbook cell {def.cell}</div>}
+            {glossFor(def?.label ?? "").map((g) => (
+              <div key={g.k} className="mt-1.5 border-t border-current/15 pt-1.5 opacity-85">
+                <span className="font-semibold">{g.k}</span> — {g.name}: {g.def}
+              </div>
+            ))}
+            {def?.cell && engine !== "simplified" && <div className="mt-1 font-mono text-[10px] opacity-70">Workbook cell {def.cell}</div>}
           </TooltipContent>
         </Tooltip>
         {icon && <span className={cn("shrink-0", dark ? "text-gold" : "text-gold-deep")}>{icon}</span>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Glossed } from "@/components/kit/term";
 import { MapPin, Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -71,26 +72,26 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex gap-5 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2.5 backdrop-blur">
                 <div>
-                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase">Equity IRR</div>
+                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase"><Glossed text="Equity IRR" /></div>
                   <div className="text-[20px] font-semibold text-gold">
                     <MetricValue value={m.equityIrr} format="pct" />
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase">NPV @10%</div>
+                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase"><Glossed text="NPV @10%" /></div>
                   <div className="text-[20px] font-semibold">
                     <MetricValue value={m.npv} format="sarM" />
                   </div>
                 </div>
                 <div className="hidden sm:block">
-                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase">MoIC</div>
+                  <div className="text-[10.5px] tracking-wide text-white/50 uppercase"><Glossed text="MoIC" /></div>
                   <div className="text-[20px] font-semibold">
                     <MetricValue value={m.moic} format="x" />
                   </div>
                 </div>
               </div>
               <div className="space-y-1">
-                <div className="text-[10.5px] tracking-wide text-white/50 uppercase">Active scenario</div>
+                <div className="text-[10.5px] tracking-wide text-white/50 uppercase">{preferred === active.id ? "★ Preferred scenario" : active.isBase ? "Viewing · base case" : "Viewing · active scenario"}</div>
                 <Select value={active.id} onValueChange={(v) => setActive(project.id, v)}>
                   <SelectTrigger className="h-10 w-[240px] border-white/15 bg-white/[0.06] text-white data-[placeholder]:text-white/60 [&_svg]:text-white/60">
                     <SelectValue />

@@ -10,10 +10,13 @@ import { KpiStrip, StatInline } from "@/components/kit/kpi";
 import { Panel } from "@/components/kit/page";
 import { Provenance } from "@/components/kit/provenance";
 import { JourneyStrip } from "@/components/project/journey";
+import { componentsOf } from "@/lib/changes";
+import { unitWords } from "@/lib/data/projects";
+import { ScenarioBasis } from "@/components/project/scenario-basis";
 import { useProjectPage } from "@/components/project/use-project";
 import { Button } from "@/components/ui/button";
 import { reviewFlags } from "@/lib/analysis";
-import { num, pct, sar, timeAgo } from "@/lib/format";
+import { num, pct, sar, shortDate, timeAgo } from "@/lib/format";
 import { quickInsights } from "@/lib/insights";
 import { HEADLINE } from "@/lib/metrics";
 import { scenarioAssumptions } from "@/lib/results";
@@ -46,8 +49,10 @@ export default function ProjectOverview() {
     { label: "Exit & final distribution", from: yr(end), to: yr(end + 1), color: C.terra, note: "" },
   ];
 
+  const cashEq = a.financing.alGharbiahEquity + a.financing.otherInvestorEquity;
+  const comps = componentsOf(project);
   const uses = [
-    { name: "Land (in-kind equity)", value: m.landCost, color: C.slate },
+    { name: "Land (funded by equity)", value: m.landCost, color: C.slate },
     { name: "Hard construction", value: m.hardCost, color: C.navy },
     { name: "Soft costs & DMF", value: m.softCosts + m.dmf, color: C.gold },
     { name: "Interest & finance fees", value: m.totalInterest + m.bankFee + m.fundFees, color: C.terra },
@@ -55,6 +60,7 @@ export default function ProjectOverview() {
 
   return (
     <Container className="space-y-6">
+      <ScenarioBasis />
       <KpiStrip metrics={m} keys={HEADLINE} base={active.isBase ? undefined : baseRes.metrics} />
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -82,10 +88,19 @@ export default function ProjectOverview() {
           <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-5 sm:grid-cols-4">
             <StatInline label="Land area" value={`${num(d.landArea)} sqm`} />
             <StatInline label="Built-up area" value={`${num(d.gfa)} sqm`} hint={`FAR ${(d.gfa / d.landArea).toFixed(2)}x`} />
-            <StatInline label="Apartments" value={num(m.units)} hint={`${num(m.saleableArea)} sqm saleable`} />
-            <StatInline label="Avg. sale price" value={`SAR ${num(m.avgSalePrice)}/sqm`} hint="Blended off-plan & completed" />
+            {comps.hasResi ? (
+              <>
+                <StatInline label={unitWords(project).many.replace(/^./, (c) => c.toUpperCase())} value={num(m.units)} hint={`${num(m.saleableArea)} sqm saleable`} />
+                <StatInline label="Avg. sale price" value={`SAR ${num(m.avgSalePrice)}/sqm`} hint="Blended off-plan & completed" />
+              </>
+            ) : (
+              <>
+                {comps.hasHotel && <StatInline label="Hotel keys" value={num(m.hotelKeys)} hint={`ADR SAR ${num(a.hotel.adr)}`} />}
+                {comps.hasOffice && <StatInline label="Office NLA" value={`${num(m.officeNla)} sqm`} hint={`SAR ${num(a.office.rent)}/sqm/yr`} />}
+              </>
+            )}
             <StatInline label="Development cost" value={sar(m.totalDevelopmentCost)} hint={`SAR ${num(m.totalDevelopmentCost / d.gfa)}/sqm BUA`} />
-            <StatInline label="Equity" value={sar(m.equity)} hint="Land contributed in kind" />
+            <StatInline label="Equity" value={sar(m.equity)} hint={`${sar(m.equity - cashEq)} land in kind + ${sar(cashEq)} cash`} />
             <StatInline label="Peak debt" value={sar(m.peakDebt)} hint={`${pct(m.loanToCost, 1)} loan-to-cost`} />
             <StatInline label="Exit value" value={sar(m.terminalValue)} hint={m.terminalValue ? `at ${pct(a.financing.exitCapRate, 2)} cap rate` : "No income assets"} />
           </div>
@@ -148,7 +163,7 @@ export default function ProjectOverview() {
         </Panel>
       </div>
 
-      <Panel title="Programme" description={`Monthly model from January 2027 · ${result.months + 1} periods`} badge={<Provenance kind="workbook" detail="Programme durations from the workbook timeline (rows 120–152)." />}>
+      <Panel title="Programme" description={`${result.months + 1} monthly periods: Month 0 (land contribution, 31 Dec 2026) + ${result.months} months, Jan 2027 – ${shortDate(result.dates[result.months])}`} badge={<Provenance kind="workbook" detail="Programme durations from the workbook timeline (rows 120–152)." />}>
         <Gantt start={2027} end={2027 + Math.ceil((end + 1) / 12)} bars={bars} />
       </Panel>
 

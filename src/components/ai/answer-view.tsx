@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Database, Sparkles } from "lucide-react";
+import { ArrowRight, Database, Lightbulb, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { RankBars, RiskList, Tornado, Waterfall } from "@/components/charts/viz";
@@ -120,6 +120,21 @@ export function AnswerView({
                     </motion.li>
                   ))}
                 </ul>
+              )}
+              {answer.recommendations && answer.recommendations.length > 0 && (
+                <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="rounded-xl border border-gold/40 bg-gold-soft/40 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-gold-deep uppercase">
+                    <Lightbulb className="size-3.5" /> Recommendations & alternatives
+                  </div>
+                  <ul className="space-y-1.5">
+                    {answer.recommendations.map((b, i) => (
+                      <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed text-navy-900/80">
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-gold-deep" />
+                        <Rich text={b} />
+                      </li>
+                    ))}
+                  </ul>
+                </motion.div>
               )}
               {answer.visual && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="rounded-xl border bg-background/60 p-4">

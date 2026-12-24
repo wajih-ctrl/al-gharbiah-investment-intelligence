@@ -37,6 +37,12 @@ export interface Project {
   financingStructure: string;
   baseAssumptions: Assumptions;
   publicFacts?: string;
+  /** What a residential unit is called, e.g. apartment / villa */
+  unitNoun?: { one: string; many: string };
+}
+
+export function unitWords(p: Pick<Project, "unitNoun">) {
+  return p.unitNoun ?? { one: "unit", many: "residential units" };
 }
 
 export interface Scenario {
@@ -151,7 +157,8 @@ export const SEED_PROJECTS: Project[] = [
     createdAt: "2026-12-18T09:00:00.000Z",
     description:
       "A seven-year mixed-use development on 20,300 sqm of land: 403 apartments for sale (40% off-plan, 60% on completion), a 120-key hotel and office space for lease, with an exit of the income-producing assets at the end of 2033.",
-    financingStructure: "Land equity SAR 355M (in-kind + SAR 100M cash) · Bank debt at SAIBOR + 3.0% · 70% cash sweep",
+    unitNoun: { one: "apartment", many: "apartments" },
+    financingStructure: "Equity SAR 355.3M = SAR 255.3M land contributed in kind by the landowner + SAR 100M cash equity (Al Gharbiah SAR 65M, co-investor SAR 35M) paid to the landowner for the balance of the land · Bank debt at SAIBOR + 3.0% · 70% cash sweep",
     baseAssumptions: AL_CORNICHE_BASE,
   },
   {
@@ -166,7 +173,7 @@ export const SEED_PROJECTS: Project[] = [
     investmentPeriod: 5,
     startYear: 2027,
     landArea: 179573,
-    gfa: 140000,
+    gfa: 140240,
     components: [
       { kind: "villas", label: "Residential units", value: "298", detail: "Villas & townhouses · ~400 sqm average (illustrative)" },
     ],
@@ -176,12 +183,13 @@ export const SEED_PROJECTS: Project[] = [
     createdAt: "2026-11-02T09:00:00.000Z",
     description:
       "Gated residential community. Land area and unit count are from algharbiah.sa; all financial figures are illustrative placeholders produced by the simplified model.",
+    unitNoun: { one: "villa / townhouse", many: "villas & townhouses" },
     financingStructure: "Land equity + cash equity SAR 40M · Construction debt (illustrative)",
     publicFacts: "179,573 sqm total land area · 298 units (algharbiah.sa)",
     baseAssumptions: residentialTemplate({
       landArea: 179573,
       landRate: 1150,
-      gfa: 140000,
+      gfa: 140240, // 298 units × 400 sqm ÷ 85% efficiency
       resiCost: 3000,
       efficiency: 0.85,
       unitSize: 400,
@@ -214,6 +222,7 @@ export const SEED_PROJECTS: Project[] = [
     createdAt: "2026-10-14T09:00:00.000Z",
     description:
       "Residential neighbourhood in Taif. Gross land area and unit count are from algharbiah.sa; all financial figures are illustrative placeholders produced by the simplified model.",
+    unitNoun: { one: "villa", many: "villas" },
     financingStructure: "Land equity + cash equity SAR 20M · Construction debt (illustrative)",
     publicFacts: "102,862 sqm gross land area · 204 units (algharbiah.sa)",
     baseAssumptions: residentialTemplate({
@@ -221,7 +230,7 @@ export const SEED_PROJECTS: Project[] = [
       landRate: 750,
       gfa: 95000,
       resiCost: 2900,
-      efficiency: 0.82,
+      efficiency: 0.816, // 204 units × 380 sqm ÷ 95,000 sqm BUA
       unitSize: 380,
       price: 6900,
       offPlanShare: 0.5,

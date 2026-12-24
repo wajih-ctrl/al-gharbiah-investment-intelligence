@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Calculator, Hammer, Presentation, Settings2, Sparkles, Target, Waypoints } from "lucide-react";
+import { ArrowRight, BadgeCheck, Calculator, Hammer, Presentation, Settings2, Sparkles, Target } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/kit/brand";
@@ -121,9 +121,6 @@ export default function RoleSelection() {
                       <span className="font-arabic text-[13px] text-muted-foreground" dir="rtl" lang="ar">
                         {r.titleAr}
                       </span>
-                      {recommended && (
-                        <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-gold-deep uppercase">Recommended for the demo</span>
-                      )}
                     </span>
                     <span className="mt-0.5 block text-[13px] text-muted-foreground">{r.focus}</span>
                     <span className="mt-2 flex flex-wrap gap-1.5">
@@ -140,13 +137,7 @@ export default function RoleSelection() {
             })}
           </div>
 
-          <div className="mt-7 flex items-start gap-3 rounded-xl border border-dashed bg-card/60 p-3.5 text-[12px] leading-relaxed text-muted-foreground">
-            <Waypoints className="mt-0.5 size-4 shrink-0 text-gold-deep" />
-            <span>
-              Suggested walkthrough: <span className="font-medium text-navy-900">Open Al Corniche → Adjust assumptions → View impact → Compare scenarios → Ask the AI analyst → Generate the investment summary.</span>{" "}
-              Data is held in this browser session only.
-            </span>
-          </div>
+          <p className="mt-7 text-center text-[11.5px] text-muted-foreground">Prototype · data is held in this browser session only.</p>
         </div>
       </section>
     </div>

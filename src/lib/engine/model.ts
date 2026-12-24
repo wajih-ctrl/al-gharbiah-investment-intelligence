@@ -430,6 +430,8 @@ export function finalize(ctx: FinalizeCtx): ModelResult {
     officeRevenue: officeRevenueTotal,
     hotelRevenue: hotelRevenueTotal,
     hotelNoi: sum(M.hotelNoi),
+    hotelGraceExcluded: -sum(M.hotelGrace),
+    officeNoi: sum(M.officeNet),
     totalNoi: sum(M.noi),
     exitNoi,
     terminalValue: M.terminalValue[N],

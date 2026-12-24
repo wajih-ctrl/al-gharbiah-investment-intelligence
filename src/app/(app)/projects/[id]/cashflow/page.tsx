@@ -7,6 +7,7 @@ import { Container } from "@/components/kit/container";
 import { KpiStrip } from "@/components/kit/kpi";
 import { PageHeader, Panel } from "@/components/kit/page";
 import { Provenance } from "@/components/kit/provenance";
+import { ScenarioBasis } from "@/components/project/scenario-basis";
 import { useProjectPage } from "@/components/project/use-project";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,9 +52,19 @@ export default function CashflowPage() {
   const totalUses = m.totalDevelopmentCost + m.totalInterest + m.bankFee + m.fundFees;
   const internal = Math.max(0, totalUses - m.equity - m.peakDebt);
 
+  // Hide lines that are zero throughout (e.g. hotel NOI for a villa-only project); keep group headings
+  const rows: typeof ROWS = [];
+  let pendingGroup: string | undefined;
+  for (const r of ROWS) {
+    if (r.group) pendingGroup = r.group;
+    if (!r.strong && annual.every((x) => Math.abs(x[r.key]) < 1)) continue;
+    rows.push({ ...r, group: pendingGroup });
+    pendingGroup = undefined;
+  }
+
   const exportCsv = () => {
     const header = ["Line", ...annual.map((x) => x.year), "Total"];
-    const lines = ROWS.map((r) => [r.label, ...annual.map((x) => (x[r.key] / 1e6).toFixed(3)), r.balance ? "" : (annual.reduce((s, x) => s + x[r.key], 0) / 1e6).toFixed(3)]);
+    const lines = rows.map((r) => [r.label, ...annual.map((x) => (x[r.key] / 1e6).toFixed(3)), r.balance ? "" : (annual.reduce((s, x) => s + x[r.key], 0) / 1e6).toFixed(3)]);
     const csv = [header, ...lines].map((l) => l.map((c) => `"${c}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -67,6 +78,7 @@ export default function CashflowPage() {
 
   return (
     <Container className="space-y-6">
+      <ScenarioBasis />
       <PageHeader
         eyebrow={<>Financing & cash flow · Scenario {active.code}</>}
         title="Financing and cash flow"
@@ -116,7 +128,10 @@ export default function CashflowPage() {
                       ["Al Gharbiah — cash equity", f.alGharbiahEquity],
                       ["Other investor — cash equity", f.otherInvestorEquity],
                     ]
-                  : [["Equity (land + cash)", m.equity]]),
+                  : [
+                      ["Land contributed in kind", landowner],
+                      ["Cash equity", f.alGharbiahEquity + f.otherInvestorEquity],
+                    ]),
                 ["Senior bank debt (peak)", m.peakDebt],
                 ["Sales & operating cash reinvested", internal],
               ].map(([k, v]) => (
@@ -225,7 +240,7 @@ export default function CashflowPage() {
               </tr>
             </thead>
             <tbody>
-              {ROWS.map((r) => {
+              {rows.map((r) => {
                 const total = annual.reduce((s, x) => s + x[r.key], 0);
                 return [
                   r.group ? (

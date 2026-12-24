@@ -33,15 +33,15 @@ export const METRICS: Record<string, MetricDef> = {
   hardCost: { key: "hardCost", label: "Hard construction cost", format: "sarM", up: false, help: "Buildings, parking and landscaping." },
   totalSalesRevenue: { key: "totalSalesRevenue", label: "Residential sales value", format: "sarM", up: true, help: "Off-plan + post-completion gross sales value." },
   netSalesCollections: { key: "netSalesCollections", label: "Net sales collections", format: "sarM", up: true, help: "Sales cash after commission and escrow fees.", cell: "C511" },
-  totalNoi: { key: "totalNoi", label: "Operating NOI (hold)", format: "sarM", up: true, help: "Hotel + office net operating income during the hold.", cell: "C513" },
+  totalNoi: { key: "totalNoi", label: "Operating NOI received (hold)", format: "sarM", up: true, help: "Hotel NOI after the opening grace period plus office NOI, received during the hold.", cell: "C513" },
   terminalValue: { key: "terminalValue", label: "Exit value", format: "sarM", up: true, help: "Forward NOI ÷ exit cap rate at the end of the hold.", cell: "C514" },
   totalInflows: { key: "totalInflows", label: "Total project inflows", format: "sarM", up: true, help: "Sales, operating income and exit proceeds.", cell: "C516" },
   peakDebt: { key: "peakDebt", label: "Peak debt", short: "Peak debt", format: "sarM", up: false, help: "Maximum senior debt balance.", cell: "C589" },
   totalInterest: { key: "totalInterest", label: "Interest cost", format: "sarM", up: false, help: "Total interest, largely capitalised during construction.", cell: "C577" },
   loanToCost: { key: "loanToCost", label: "Loan-to-cost", short: "LTC", format: "pct", up: false, help: "Peak debt ÷ total uses.", cell: "L449" },
-  equity: { key: "equity", label: "Equity invested", format: "sarM", up: false, help: "Land contributed in kind plus cash equity." },
+  equity: { key: "equity", label: "Equity invested", format: "sarM", up: false, help: "Total equity = land value. For Al Corniche: SAR 255.3M land contributed in kind by the landowner + SAR 100M cash equity (paid to the landowner for the balance of the land)." },
   incentive: { key: "incentive", label: "Developer incentive", format: "sarM", up: false, help: "20% of value created above the 12% hurdle.", cell: "C598" },
-  devMargin: { key: "devMargin", label: "Development margin", format: "pct", up: true, help: "(Inflows − development cost) ÷ development cost." },
+  devMargin: { key: "devMargin", label: "Profit on cost", format: "pct", up: true, help: "Return on cost: (total inflows − total development cost) ÷ total development cost. Not a margin on revenue." },
 };
 
 export const HEADLINE: MetricKey[] = ["equityIrr", "projectIrr", "npv", "moic", "peakDebt", "paybackMonth"];

@@ -3,6 +3,7 @@
 import { Calculator, FileSpreadsheet, FlaskConical, PenLine, Sparkles } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { usePageEngine } from "./use-engine";
 
 export type ProvenanceKind = "workbook" | "calculated" | "illustrative" | "ai" | "user";
 
@@ -50,8 +51,13 @@ export function Provenance({
   detail?: string;
   compact?: boolean;
 }) {
-  const m = META[kind];
+  const engine = usePageEngine();
+  // On illustrative projects nothing is "from the workbook", and calculations are not workbook-validated.
+  const illustrative = engine === "simplified";
+  const k = illustrative && kind === "workbook" ? "illustrative" : kind;
+  const m = illustrative && k === "calculated" ? { ...META.calculated, tip: "Computed live by the simplified illustrative engine from illustrative inputs. Not validated against a workbook." } : META[k];
   const Icon = m.icon;
+  const shownDetail = illustrative && kind === "workbook" ? undefined : detail;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -69,14 +75,15 @@ export function Provenance({
       </TooltipTrigger>
       <TooltipContent className="max-w-72 text-xs leading-relaxed">
         <div className="font-semibold">{m.label}</div>
-        <div className="opacity-85">{detail ?? m.tip}</div>
+        <div className="opacity-85">{shownDetail ?? m.tip}</div>
       </TooltipContent>
     </Tooltip>
   );
 }
 
 export function CellRef({ cell, className }: { cell?: string; className?: string }) {
-  if (!cell) return null;
+  const engine = usePageEngine();
+  if (!cell || engine === "simplified") return null;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
