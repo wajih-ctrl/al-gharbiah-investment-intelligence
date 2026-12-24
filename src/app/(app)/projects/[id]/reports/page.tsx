@@ -3,7 +3,7 @@
 import { Check, Clock, FileText, Lock, Printer, RefreshCw, Sparkles, Star } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Container } from "@/components/kit/container";
 import { Provenance } from "@/components/kit/provenance";
@@ -46,6 +46,14 @@ function ReportsPage() {
   const [phase, setPhase] = useState<"config" | "generating" | "ready">("config");
   const [step, setStep] = useState(0);
   const [generated, setGenerated] = useState<{ config: ReportConfig; at: Date } | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  // On tablet / phone the preview sits below the settings: bring it into view.
+  const showPreview = () =>
+    requestAnimationFrame(() => {
+      const el = previewRef.current;
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.5) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
   const defaultScenario = search.get("scenario") ?? preferred ?? active?.id;
   const scId = scenarioId ?? defaultScenario ?? scenarios[0]?.id;
@@ -68,13 +76,14 @@ function ReportsPage() {
     setGenerated({ config, at: new Date() });
     setStep(0);
     setPhase("generating");
+    showPreview();
     addReport({ projectId: project.id, scenarioId: sc.id, compareIds: cmp, audience, sections, title: config.title });
   };
 
   const reopen = (r: ReportRecord) => {
     setGenerated({ config: { title: r.title, audience: r.audience, scenarioId: r.scenarioId, compareIds: r.compareIds, sections: r.sections as SectionId[] }, at: new Date(r.createdAt) });
     setPhase("ready");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    showPreview();
   };
 
   const applyTemplate = (id: string) => {
@@ -233,7 +242,7 @@ function ReportsPage() {
         </aside>
 
         {/* Preview */}
-        <div className="min-w-0">
+        <div ref={previewRef} className="min-w-0 scroll-mt-20">
           <AnimatePresence mode="wait">
             {phase === "config" && (
               <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="no-print grid min-h-[70vh] place-items-center rounded-3xl border border-dashed bg-card/60 p-10 text-center">

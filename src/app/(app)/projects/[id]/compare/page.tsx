@@ -453,7 +453,7 @@ export default function ComparePage() {
           <div className="mt-5 space-y-2 border-t pt-4">
             <div className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Top risk by scenario</div>
             {selected.map((s) => {
-              const top = riskRegister(res[s.id], res[base.id] ?? scenarioResult(project, base), project)[0];
+              const top = riskRegister(res[s.id], res[base.id] ?? scenarioResult(project, base), project, s)[0];
               return (
                 <div key={s.id} className="flex items-start gap-2 text-[12px]">
                   <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded text-[10px] font-bold text-white" style={{ background: s.color }}>

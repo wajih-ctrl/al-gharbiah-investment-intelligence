@@ -395,13 +395,13 @@ function answer(ctx: InsightContext, intent: IntentId, params: AskParams = {}, q
     }
 
     case "risks": {
-      const risks = riskRegister(r, baseResult(project), project);
+      const risks = riskRegister(r, baseResult(project), project, focus);
       const high = risks.filter((x) => x.severity === "High");
       return {
         ...common,
         headline: `${high.length ? `${high.length} high-severity risk${high.length > 1 ? "s" : ""}` : "No high-severity risks"} — the largest is ${risks[0].title.toLowerCase()}.`,
         paragraphs: [
-          `I scored ${risks.length} risks on likelihood × impact using the live outputs of ${scLabel(focus)}. The profile is typical of a **for-sale-led ${project.type.toLowerCase()} scheme**: value is concentrated in ${unitWords(project).many} sales and construction delivery, while financing risk is contained by the cash sweep.`,
+          `I scored ${risks.length} risks on likelihood × impact using the live outputs of ${scLabel(focus)}. The profile is typical of a **for-sale-led ${project.type.toLowerCase()} scheme**: value is concentrated in ${unitWords(project).one} sales and construction delivery, while financing risk is contained by the cash sweep.`,
           `${risks[0].evidence}`,
         ],
         visual: { type: "risks", risks },
@@ -454,7 +454,7 @@ function answer(ctx: InsightContext, intent: IntentId, params: AskParams = {}, q
         return {
           ...common,
           headline: `${project.name} has no hotel component in its current assumptions.`,
-          paragraphs: [`Returns are driven by ${[componentsOf(project).hasResi && `${unitWords(project).many} sales`, project.baseAssumptions.office.nla > 0 && "office leasing", m.terminalValue > 0 && "the exit value"].filter(Boolean).join(", ")}; see the drivers analysis for the most important inputs.`],
+          paragraphs: [`Returns are driven by ${[componentsOf(project).hasResi && `${unitWords(project).one} sales`, project.baseAssumptions.office.nla > 0 && "office leasing", m.terminalValue > 0 && "the exit value"].filter(Boolean).join(", ")}; see the drivers analysis for the most important inputs.`],
           followUps: [{ label: "Main IRR drivers", intent: "drivers" }],
         };
       }
@@ -566,7 +566,7 @@ function answer(ctx: InsightContext, intent: IntentId, params: AskParams = {}, q
     }
 
     case "board": {
-      const risks = riskRegister(r, baseResult(project), project).slice(0, 3);
+      const risks = riskRegister(r, baseResult(project), project, focus).slice(0, 3);
       const rows = tornado(project, focus).slice(0, 2);
       const above = m.equityIrr >= hurdle;
       const ds = drivers(project, focus).items;
@@ -624,12 +624,19 @@ export function quickInsights(ctx: InsightContext): { title: string; body: strin
       intent: "construction",
       tone: be !== null && be - focus.levers.constructionCostPct < 15 ? "warn" : "pos",
     },
-    {
-      title: "Back-ended sales exposure",
-      body: `${pct(m.postDevRevenue / Math.max(1, m.totalSalesRevenue), 0)} of sales value (${sar(m.postDevRevenue)}) is realised only after completion.`,
-      intent: "risks",
-      tone: "warn",
-    },
+    m.totalSalesRevenue > 1
+      ? {
+          title: "Back-ended sales exposure",
+          body: `${pct(m.postDevRevenue / Math.max(1, m.totalSalesRevenue), 0)} of sales value (${sar(m.postDevRevenue)}) is realised only after completion.`,
+          intent: "risks",
+          tone: "warn",
+        }
+      : {
+          title: "Exit value dependence",
+          body: `${pct(m.terminalValue / Math.max(1, m.totalInflows), 0)} of project inflows (${sar(m.terminalValue)}) come from the exit sale at a ${pct(scenarioAssumptions(project, focus).financing.exitCapRate, 2)} cap rate — each +50 bps on the cap rate cuts that value.`,
+          intent: "risks",
+          tone: "warn",
+        },
   ];
   return out;
 }

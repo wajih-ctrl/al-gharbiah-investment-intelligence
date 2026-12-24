@@ -48,7 +48,7 @@ export default function Dashboard() {
   const totalUnits = portfolio.reduce((s, x) => s + x.m.units, 0);
   const totalRevenue = portfolio.reduce((s, x) => s + x.m.totalRevenue, 0);
   const totalProfit = portfolio.reduce((s, x) => s + x.m.netProfit, 0);
-  const risks = riskRegister(fr, baseResult(featured), featured).slice(0, 3);
+  const risks = riskRegister(fr, baseResult(featured), featured, focus).slice(0, 3);
   const basis = preferredMap[featured.id] === focus.id ? "Preferred" : focus.isBase ? "Base case" : "Active";
   const basisLabel = focus.isBase ? "Base case" : `${basis} scenario ${focus.code}`;
   const flags = reviewFlags(featured, fr).filter((f) => f.level !== "ok").slice(0, 4);

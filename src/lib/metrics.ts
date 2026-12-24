@@ -27,7 +27,7 @@ export const METRICS: Record<string, MetricDef> = {
   annualizedRoe: { key: "annualizedRoe", label: "Annualised ROE", format: "pct", up: true, help: "Compound annual return on equity over the investment period.", cell: "C624" },
   roi: { key: "roi", label: "Return on investment (ROI)", short: "ROI", format: "pct", up: true, help: "Net profit to investors divided by equity invested (land + cash). Calculated from the validated cash flows; not a workbook cell." },
   netProfit: { key: "netProfit", label: "Net profit to investors", short: "Net profit", format: "sarM", up: true, help: "Distributions less equity invested.", cell: "C611" },
-  distributions: { key: "distributions", label: "Total distributions", format: "sarM", up: true, help: "Cash returned to investors (dividends + final distribution).", cell: "C610" },
+  distributions: { key: "distributions", label: "Distributions after incentive", format: "sarM", up: true, help: "Cash returned to investors after the developer incentive is paid (dividends + final distribution − incentive). Before the incentive, investors would receive this plus the developer incentive.", cell: "C610" },
   paybackMonth: { key: "paybackMonth", label: "Payback", short: "Payback", format: "month", up: false, help: "Month in which cumulative investor cash flow turns positive.", cell: "C619" },
   totalDevelopmentCost: { key: "totalDevelopmentCost", label: "Total development cost", short: "Dev. cost", format: "sarM", up: false, help: "Land, hard costs, soft costs and DMF.", cell: "F211" },
   hardCost: { key: "hardCost", label: "Hard construction cost", format: "sarM", up: false, help: "Buildings, parking and landscaping." },

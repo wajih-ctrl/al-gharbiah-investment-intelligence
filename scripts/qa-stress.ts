@@ -83,7 +83,17 @@ for (const p of projects) {
   if (irr({ delayMonths: 6 }).equityIrr >= base.metrics.equityIrr) fail(`${tag}: 6-month delay did not lower IRR`);
 
   tornado(p, scenarios[0]).forEach((t) => { if (!Number.isFinite(t.low) || !Number.isFinite(t.high)) fail(`${tag}: tornado ${t.key} not finite`); });
-  riskRegister(base, base, p); reviewFlags(p, base);
+  reviewFlags(p, base);
+  // Risk register must quote the scenario's own (revised) inputs and only the project's own components.
+  for (const sc of [...scenarios, mkSc(p, "r", { constructionCostPct: 10, interestBps: 200 })]) {
+    const res = scenarioResult(p, sc);
+    const txt = riskRegister(res, base, p, sc).map((r) => `${r.title} ${r.evidence} ${r.mitigation}`).join("\n");
+    if (/NaN|undefined|Infinity|\[object/.test(txt)) fail(`${tag} ${sc.code}: bad value in risk register`);
+    if (!c.hasResi && /residential|apartment|villa|unit sales|off-plan|sales value/i.test(txt)) fail(`${tag} ${sc.code}: residential wording in risk register`);
+    if (!c.hasHotel && /\bhotel\b|\bADR\b/i.test(txt)) fail(`${tag} ${sc.code}: hotel wording in risk register`);
+    if (sc.levers.constructionCostPct > 0 && !/revised construction rates/.test(txt)) fail(`${tag} ${sc.code}: risk register ignores revised construction rates`);
+    if (sc.levers.interestBps > 0 && res.metrics.peakDebt > 1 && !/\(base case/.test(txt)) fail(`${tag} ${sc.code}: risk register ignores revised borrowing rate`);
+  }
 
   // AI: every intent on every scenario, plus free-text routing.
   const aiScenarios = [...scenarios, tests.at(-1)!];

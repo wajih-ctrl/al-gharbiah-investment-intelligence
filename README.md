@@ -71,7 +71,7 @@ The app is fully static and client-side. On Vercel, import the repository with t
 - Brand imagery and logos are hot-linked from algharbiah.sa for the demo.
 - Obhur Gardens and Aliyat Al Khaldiah use real public project facts with **illustrative** financials. Projects created in the wizard use the simplified illustrative engine, not the Al Corniche workbook logic.
 - **How scenarios combine changes.** Detailed edits from the Financial Model are applied first and scenario levers on top, so "construction +10%" also scales a hand-edited cost rate. Reset returns a scenario fully to the base case (levers and detailed edits).
-- **Monthly periods.** The model has 85 periods: Month 0 (31 Dec 2026, land contributed as equity) plus 84 months from January 2027 to December 2033.
+- **Monthly periods.** The model has 85 periods: Month 0 (30 Jan 2027, land contributed as equity, as in workbook cell AK2) plus 84 month-ends from 31 January 2027 to 31 December 2033.
 - **Equity.** Al Corniche equity of SAR 355.3M = SAR 255.3M land contributed in kind + SAR 100M cash equity (Al Gharbiah SAR 65M, co-investor SAR 35M) paid to the landowner for the balance of the land.
 - **Hotel and office income.** Hotel NOI 2031–33 is SAR 46.0M; the workbook excludes the first 6 months after opening (SAR 5.6M), so SAR 40.4M is received. Office NOI is SAR 27.8M (rent after vacancy + FM recovery − FM cost − property management fee). Component "profit on cost" = profit ÷ allocated cost.
 - The 26/26 validation applies to Al Corniche only.

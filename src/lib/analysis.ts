@@ -1,7 +1,7 @@
 import type { Project, Scenario } from "./data/projects";
 import type { ModelResult } from "./engine/types";
 import { LEVER_BY_KEY, type LeverKey, type Levers } from "./levers";
-import { scenarioResult } from "./results";
+import { scenarioAssumptions, scenarioResult } from "./results";
 import { componentsOf, drivers } from "./changes";
 import { unitWords } from "./data/projects";
 import { pct, sar } from "./format";
@@ -111,9 +111,13 @@ export interface Risk {
   mitigation: string;
 }
 
-export function riskRegister(r: ModelResult, base: ModelResult, project: Project): Risk[] {
+/** Risks for one scenario. Pass the scenario so evidence quotes its own (revised) assumptions, not the base case's. */
+export function riskRegister(r: ModelResult, base: ModelResult, project: Project, scenario?: Pick<Scenario, "levers" | "overrides">): Risk[] {
   const m = r.metrics;
-  const a = project.baseAssumptions;
+  const b0 = project.baseAssumptions;
+  const a = scenario ? scenarioAssumptions(project, scenario) : b0;
+  const vsBase = (v: number, bv: number, fmt: (x: number) => string) => (Math.abs(v - bv) > 1e-9 ? ` (base case ${fmt(bv)}, ${v > bv ? "+" : "−"}${pct(Math.abs(v / bv - 1), 1)})` : "");
+  const rateK = (v: number) => `SAR ${Math.round(v).toLocaleString()}/sqm`;
   const comp = componentsOf(project);
   const risks: Risk[] = [];
   const resiShare = m.netSalesCollections / Math.max(1, m.totalInflows);
@@ -130,8 +134,10 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
     risks.push({ ...x, score, severity: score >= 15 ? "High" : score >= 8 ? "Medium" : "Low" });
   };
   // The costliest building type per sqm, for value-engineering advice
-  const rates = [comp.hasHotel && { k: "hotel", v: a.development.hotelCost }, comp.hasOffice && { k: "offices", v: a.development.officeCost }, comp.hasResi && { k: unitWords(project).many, v: a.development.resiCost }].filter(Boolean) as { k: string; v: number }[];
-  const costliest = rates.sort((x, y) => y.v - x.v)[0];
+  const rates = [comp.hasHotel && { k: "hotel", v: a.development.hotelCost, b: b0.development.hotelCost }, comp.hasOffice && { k: "offices", v: a.development.officeCost, b: b0.development.officeCost }, comp.hasResi && { k: unitWords(project).many, v: a.development.resiCost, b: b0.development.resiCost }].filter(Boolean) as { k: string; v: number; b: number }[];
+  const revisedRates = rates.filter((x) => Math.abs(x.v - x.b) > 0.5);
+  const costliest = [...rates].sort((x, y) => y.v - x.v)[0];
+  const costUp = revisedRates.some((x) => x.v > x.b);
 
   if (comp.hasResi) {
     const postYears = yearsWhere(r.monthly.postDevSales);
@@ -141,7 +147,7 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
       category: "Market",
       likelihood: postShare > 0.55 ? 4 : 3,
       impact: resiShare > 0.5 ? 5 : 4,
-      evidence: `${pct(resiShare, 0)} of project inflows come from ${unitWords(project).many} sales; ${pct(postShare, 0)} of sales value is realised only after completion${postYears ? ` (${postYears})` : ""}.`,
+      evidence: `${pct(resiShare, 0)} of project inflows come from ${unitWords(project).one} sales; ${pct(postShare, 0)} of sales value is realised only after completion${postYears ? ` (${postYears})` : ""}.`,
       mitigation: "Phase launches and pre-sell more units, or secure bulk / institutional buyers ahead of completion.",
     });
   }
@@ -149,10 +155,10 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
     id: "cost",
     title: "Construction cost overrun",
     category: "Construction",
-    likelihood: 3,
+    likelihood: costUp ? 4 : 3,
     impact: 4,
-    evidence: `Hard cost ${sar(m.hardCost)}; every +10% on hard costs adds ≈${sar(m.hardCost * 0.1 * 1.3)} including soft costs & DMF${m.peakDebt > 1 ? ", funded by debt" : ""}.`,
-    mitigation: `Fix-price (lump-sum) contracts for the core & shell${costliest ? `, value engineering of the ${costliest.k} (SAR ${(costliest.v / 1000).toFixed(1)}k/sqm, the highest rate)` : ""}.`,
+    evidence: `${revisedRates.length ? `This scenario uses revised construction rates — ${revisedRates.map((x) => `${x.k} ${rateK(x.v)}${vsBase(x.v, x.b, rateK)}`).join("; ")}. ` : ""}Hard cost ${sar(m.hardCost)}${Math.abs(m.hardCost - base.metrics.hardCost) > 5e4 ? ` vs ${sar(base.metrics.hardCost)} in the base case` : ""}; a further +10% on hard costs adds ≈${sar(m.hardCost * 0.1 * 1.3)} including soft costs & DMF${m.peakDebt > 1 ? ", funded by debt" : ""}.`,
+    mitigation: `Fix-price (lump-sum) contracts for the core & shell${costliest ? `, value engineering of the ${costliest.k} (${rateK(costliest.v)}, the highest rate${Math.abs(costliest.v - costliest.b) > 0.5 ? " in this scenario" : ""})` : ""}${costUp ? "; re-tender or challenge the revised rates before committing" : ""}.`,
   });
   if (m.peakDebt > 1) {
     push({
@@ -168,9 +174,9 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
       id: "rate",
       title: "Interest-rate sensitivity",
       category: "Financing",
-      likelihood: 3,
-      impact: 2,
-      evidence: `Borrowing at ${pct(a.financing.saibor + a.financing.margin, 2)} floating on a peak balance of ${sar(m.peakDebt)}${debtFreeYear ? `; debt is fully repaid in ${debtFreeYear}, which limits the exposure` : ""}.`,
+      likelihood: a.financing.saibor + a.financing.margin > b0.financing.saibor + b0.financing.margin + 1e-9 ? 4 : 3,
+      impact: m.totalInterest > base.metrics.totalInterest * 1.25 ? 3 : 2,
+      evidence: `Borrowing at ${pct(a.financing.saibor + a.financing.margin, 2)}${vsBase(a.financing.saibor + a.financing.margin, b0.financing.saibor + b0.financing.margin, (x) => pct(x, 2)).replace(/, [+−][\d.]+%\)$/, ")")} floating on a peak balance of ${sar(m.peakDebt)}${debtFreeYear ? `; debt is fully repaid in ${debtFreeYear}, which limits the exposure` : ""}.`,
       mitigation: "Interest-rate swap or cap on 50% of the expected peak balance.",
     });
   } else {
@@ -191,7 +197,7 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
       category: "Operations",
       likelihood: 3,
       impact: 3,
-      evidence: `Hotel NOI margin rises from ${pct(r.hotelAnnual[0]?.margin ?? 0, 0)} to ${pct(r.hotelAnnual.at(-1)?.margin ?? 0, 0)}; occupancy assumed ${pct(a.hotel.occupancyY1, 0)} → ${pct(a.hotel.occupancyY3, 0)} at ADR SAR ${Math.round(a.hotel.adr).toLocaleString()}.`,
+      evidence: `Hotel NOI margin rises from ${pct(r.hotelAnnual[0]?.margin ?? 0, 0)} to ${pct(r.hotelAnnual.at(-1)?.margin ?? 0, 0)}; occupancy assumed ${pct(a.hotel.occupancyY1, 0)} → ${pct(a.hotel.occupancyY3, 0)}${Math.abs(a.hotel.occupancyY3 - b0.hotel.occupancyY3) > 1e-9 ? ` (base case ${pct(b0.hotel.occupancyY1, 0)} → ${pct(b0.hotel.occupancyY3, 0)})` : ""} at ADR SAR ${Math.round(a.hotel.adr).toLocaleString()}${vsBase(a.hotel.adr, b0.hotel.adr, (x) => `SAR ${Math.round(x).toLocaleString()}`)}.`,
       mitigation: "Secure a branded operator with performance guarantees and a key-money contribution.",
     });
   }
@@ -202,7 +208,7 @@ export function riskRegister(r: ModelResult, base: ModelResult, project: Project
       category: "Exit",
       likelihood: 3,
       impact: tvShare > 0.15 ? 4 : 2,
-      evidence: `Exit value ${sar(m.terminalValue)} = ${pct(tvShare, 0)} of inflows at a ${pct(a.financing.exitCapRate, 2)} cap rate on forward NOI of ${sar(m.exitNoi * (1 + a.financing.exitNoiGrowth))}.`,
+      evidence: `Exit value ${sar(m.terminalValue)} = ${pct(tvShare, 0)} of inflows at a ${pct(a.financing.exitCapRate, 2)} cap rate${Math.abs(a.financing.exitCapRate - b0.financing.exitCapRate) > 1e-9 ? ` (base case ${pct(b0.financing.exitCapRate, 2)})` : ""} on forward NOI of ${sar(m.exitNoi * (1 + a.financing.exitNoiGrowth))}.`,
       mitigation: `Test REIT appetite early; consider a forward sale${comp.hasHotel ? " or sale-and-leaseback of the hotel" : " of the income-producing assets"}.`,
     });
   }

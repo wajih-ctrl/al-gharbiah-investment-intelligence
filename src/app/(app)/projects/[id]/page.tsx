@@ -40,17 +40,18 @@ export default function ProjectOverview() {
   const cs = d.constructionStart;
   const ce = cs + d.constructionDuration;
   const end = result.months;
+  const comps = componentsOf(project);
+  const opsLabel = comps.hasHotel && comps.hasOffice ? "Hotel & office operations" : comps.hasHotel ? "Hotel operations" : "Office leasing & operations";
   const bars = [
     { label: "Design & approvals", from: yr(1), to: yr(1 + d.designDuration), color: "#6d758f", note: `${d.designDuration} mo` },
     { label: "Construction", from: yr(cs), to: yr(ce), color: C.navy, note: `${d.constructionDuration} months` },
-    ...(a.residential.offPlanShare > 0 ? [{ label: "Off-plan sales", from: yr(cs), to: yr(cs + 36), color: C.gold, note: `${pct(a.residential.offPlanShare, 0)} of units` }] : []),
-    { label: "Completed-unit sales", from: yr(ce), to: yr(Math.min(end, ce + 24)), color: C.goldDeep, note: `${pct(1 - a.residential.offPlanShare, 0)} of units` },
-    ...(m.totalNoi > 0 ? [{ label: "Hotel & office operations", from: yr(ce), to: yr(end + 1), color: C.mint, note: "Hold" }] : []),
+    ...(comps.hasResi && a.residential.offPlanShare > 0 ? [{ label: "Off-plan sales", from: yr(cs), to: yr(cs + 36), color: C.gold, note: `${pct(a.residential.offPlanShare, 0)} of units` }] : []),
+    ...(comps.hasResi && a.residential.offPlanShare < 1 ? [{ label: "Completed-unit sales", from: yr(ce), to: yr(Math.min(end, ce + 24)), color: C.goldDeep, note: `${pct(1 - a.residential.offPlanShare, 0)} of units` }] : []),
+    ...(m.totalNoi > 0 ? [{ label: opsLabel, from: yr(ce), to: yr(end + 1), color: C.mint, note: "Hold" }] : []),
     { label: "Exit & final distribution", from: yr(end), to: yr(end + 1), color: C.terra, note: "" },
   ];
 
   const cashEq = a.financing.alGharbiahEquity + a.financing.otherInvestorEquity;
-  const comps = componentsOf(project);
   const uses = [
     { name: "Land (funded by equity)", value: m.landCost, color: C.slate },
     { name: "Hard construction", value: m.hardCost, color: C.navy },

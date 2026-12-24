@@ -24,6 +24,12 @@ export interface AnnualCf {
   debtRepaid: number;
   dividends: number;
   incentive: number;
+  /** Investor view (positive = received): distributions before the developer incentive */
+  distPre: number;
+  /** Investor view: the developer incentive deducted from investors (negative) */
+  distIncentive: number;
+  /** Investor view: distributions after the developer incentive */
+  distPost: number;
   investor: number;
   cash: number;
   debt: number;
@@ -50,6 +56,9 @@ export function annualCashflow(r: ModelResult): AnnualCf[] {
     debtRepaid: a.debtRepaid,
     dividends: a.dividends,
     incentive: a.incentive,
+    distPre: -a.dividends,
+    distIncentive: a.incentive,
+    distPost: -a.dividends + a.incentive,
     investor: a.investorFlows,
     cash: a.cashBalance,
     debt: a.debtBalance,
@@ -91,11 +100,26 @@ export interface CostLine {
   cell?: string;
 }
 
-export function costBuildUp(r: ModelResult, gfa: number): CostLine[] {
+const sarM = (v: number) => `SAR ${(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
+
+/** Land is the project's equity: part contributed in kind by the landowner, part bought with investors' cash equity. */
+export function landEquityLabel(land: number, cashEquity: number) {
+  const cash = Math.min(Math.max(0, cashEquity), land);
+  return cash > 0.5 ? `Land — equity: ${sarM(land - cash)} land in kind + ${sarM(cash)} cash` : "Land value (contributed as equity in kind)";
+}
+
+export function costBuildUp(r: ModelResult, gfa: number, cashEquity = 0): CostLine[] {
   const M = r.monthly;
   const v = (k: keyof typeof M) => -s(M[k]);
   const rows: CostLine[] = [
-    { key: "land", label: "Land value (equity in kind)", value: v("land"), group: "Land", basis: "SAR/sqm × land area", cell: "F172" },
+    {
+      key: "land",
+      label: landEquityLabel(v("land"), cashEquity),
+      value: v("land"),
+      group: "Land",
+      basis: cashEquity > 0.5 ? "SAR/sqm × land area · the cash equity is paid to the landowner for the balance of the land" : "SAR/sqm × land area",
+      cell: "F172",
+    },
     { key: "resi", label: "Residential construction", value: v("constructionResi"), group: "Hard cost", basis: "SAR/sqm × residential BUA", cell: "F183" },
     { key: "hotel", label: "Hotel construction", value: v("constructionHotel"), group: "Hard cost", basis: "SAR/sqm × hotel BUA", cell: "F177" },
     { key: "office", label: "Office construction", value: v("constructionOffice"), group: "Hard cost", basis: "SAR/sqm × office BUA", cell: "F182" },

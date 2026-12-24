@@ -74,9 +74,9 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
   const cmpRes = Object.fromEntries(compare.map((s) => [s.id, scenarioResult(project, s)]));
   const board = ask({ project, scenarios, focus: sc }, "board");
   const drivers = ask({ project, scenarios, focus: sc }, "drivers");
-  const risks = riskRegister(r, base, project);
+  const risks = riskRegister(r, base, project, sc);
   const torn = tornado(project, sc).slice(0, 5);
-  const costs = costBuildUp(r, a.development.gfa);
+  const costs = costBuildUp(r, a.development.gfa, a.financing.alGharbiahEquity + a.financing.otherInvestorEquity);
   const has = (id: SectionId) => config.sections.includes(id);
   const validated = project.engine === "corniche";
   const hasHotel = project.baseAssumptions.hotel.keys > 0;
@@ -294,8 +294,11 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
       node: (
         <>
           <H kicker="04 · Financing & cash flow">Funded by {sar(m.equity)} equity and {sar(m.peakDebt)} peak debt</H>
+          {a.financing.alGharbiahEquity + a.financing.otherInvestorEquity > 0.5 && (
+            <p className="-mt-1 mb-2 text-[10.5px] font-medium text-[#2d3550]">Equity {sar(m.equity)} = {sar(m.equity - a.financing.alGharbiahEquity - a.financing.otherInvestorEquity)} land contributed in kind + {sar(a.financing.alGharbiahEquity + a.financing.otherInvestorEquity)} cash equity.</p>
+          )}
           <p className="text-[11px] leading-[1.6] text-[#2d3550]">
-            Bank debt at {pct(a.financing.saibor + a.financing.margin, 2)} bridges construction, with interest of {sar(m.totalInterest)} capitalised. After completion, {pct(a.financing.sweepPct, 0)} of surplus cash repays debt; investors reach payback in month {isFinite(m.paybackMonth) ? m.paybackMonth : "—"} and receive {sar(m.distributions)} in total.
+            Bank debt at {pct(a.financing.saibor + a.financing.margin, 2)} bridges construction, with interest of {sar(m.totalInterest)} capitalised. After completion, {pct(a.financing.sweepPct, 0)} of surplus cash repays debt; investors reach payback in month {isFinite(m.paybackMonth) ? m.paybackMonth : "—"}. Investors receive {sar(m.distributions + m.incentive)} in distributions before the developer incentive; after the {sar(m.incentive)} incentive (20% of value created above the {pct(a.financing.hurdleRate, 0)} hurdle) they receive {sar(m.distributions)}.
           </p>
           <table className="mt-4 w-full text-[9.5px]">
             <thead>
@@ -318,7 +321,9 @@ export function ReportDocument({ project, scenarios, config, author, date }: { p
                   ["Net after interest & fees", (y) => y.netPreFinancing],
                   ["Debt drawn", (y) => y.debtRaised],
                   ["Debt repaid", (y) => y.debtRepaid],
-                  ["Distributions", (y) => y.dividends],
+                  ["Distributions before incentive", (y) => -y.dividends],
+                  ["Less: developer incentive", (y) => y.incentive],
+                  ["Distributions after incentive", (y) => -y.dividends + y.incentive],
                   ["Debt balance (YE)", (y) => y.debtBalance],
                 ] as [string, (y: (typeof years)[number]) => number][]
               ).map(([label, get]) => (

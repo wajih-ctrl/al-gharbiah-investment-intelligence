@@ -15,6 +15,7 @@ import { pct, sar, shortDate } from "@/lib/format";
 import { scenarioAssumptions } from "@/lib/results";
 import { annualCashflow, type AnnualCf } from "@/lib/series";
 import { cn } from "@/lib/utils";
+import { componentsOf } from "@/lib/changes";
 
 const ROWS: { key: keyof AnnualCf; label: string; strong?: boolean; group?: string; balance?: boolean }[] = [
   { key: "sales", label: "Net sales collections", group: "Inflows" },
@@ -32,8 +33,9 @@ const ROWS: { key: keyof AnnualCf; label: string; strong?: boolean; group?: stri
   { key: "equity", label: "Equity contributed", group: "Funding & distributions" },
   { key: "debtDrawn", label: "Debt drawn" },
   { key: "debtRepaid", label: "Debt repaid" },
-  { key: "dividends", label: "Distributions to investors" },
-  { key: "incentive", label: "Developer incentive" },
+  { key: "distPre", label: "Distributions before developer incentive", group: "Investor distributions" },
+  { key: "distIncentive", label: "Less: developer incentive (20% above 12% hurdle)" },
+  { key: "distPost", label: "Distributions after developer incentive", strong: true },
   { key: "debt", label: "Debt balance (year end)", balance: true, group: "Balances" },
   { key: "cash", label: "Cash balance (year end)", balance: true },
   { key: "cumInvestor", label: "Cumulative investor cash flow", balance: true },
@@ -53,12 +55,14 @@ export default function CashflowPage() {
   const internal = Math.max(0, totalUses - m.equity - m.peakDebt);
 
   // Hide lines that are zero throughout (e.g. hotel NOI for a villa-only project); keep group headings
+  const comps = componentsOf(project);
+  const noiLabel = comps.hasHotel && comps.hasOffice ? "Operating NOI (hotel & office)" : comps.hasHotel ? "Operating NOI (hotel)" : "Operating NOI (office)";
   const rows: typeof ROWS = [];
   let pendingGroup: string | undefined;
   for (const r of ROWS) {
     if (r.group) pendingGroup = r.group;
     if (!r.strong && annual.every((x) => Math.abs(x[r.key]) < 1)) continue;
-    rows.push({ ...r, group: pendingGroup });
+    rows.push({ ...r, label: r.key === "noi" ? noiLabel : r.label, group: pendingGroup });
     pendingGroup = undefined;
   }
 
@@ -209,12 +213,16 @@ export default function CashflowPage() {
                 <div className="font-semibold tabular">{sar(m.equity)}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Distributions</div>
-                <div className="font-semibold tabular">{sar(m.distributions)}</div>
+                <div className="text-muted-foreground">Distributions before incentive</div>
+                <div className="font-semibold tabular">{sar(m.distributions + m.incentive)}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Developer incentive</div>
-                <div className="font-semibold tabular">{sar(m.incentive)}</div>
+                <div className="text-muted-foreground">Less: developer incentive</div>
+                <div className="font-semibold tabular">{m.incentive > 0.5 ? `−${sar(m.incentive)}` : sar(0)}</div>
+              </div>
+              <div>
+                <div className="font-semibold text-navy-900">Distributions after incentive</div>
+                <div className="font-semibold tabular">{sar(m.distributions)}</div>
               </div>
               <div>
                 <div className="text-muted-foreground">NPV @ {pct(f.discountRate, 0)}</div>

@@ -43,7 +43,7 @@ export function IntegrityDialog() {
             <DialogTitle className="text-lg">Model integrity — Al Corniche base case</DialogTitle>
           </div>
           <DialogDescription className="leading-relaxed">
-            The platform engine re-implements the workbook&apos;s monthly cash-flow model — 85 periods: Month 0 (31 Dec 2026, land contributed as equity) plus 84 months from January 2027 to December 2033 — (phasing, milestone collections, escrow,
+            The platform engine re-implements the workbook&apos;s monthly cash-flow model — 85 periods: Month 0 (30 Jan 2027, land contributed as equity, as in workbook cell AK2) plus 84 month-ends from 31 January 2027 to 31 December 2033 — (phasing, milestone collections, escrow,
             hotel P&amp;L, debt waterfall with capitalised interest, cash sweep, developer incentive, XIRR). Each headline output is
             recalculated live and reconciled to the values stored in <span className="font-medium text-foreground">Al Corniche Project_20261218.xlsm</span>. This validation applies to Al Corniche only; Obhur Gardens, Aliyat Alkhaldiah and new projects use a simplified illustrative engine.
           </DialogDescription>

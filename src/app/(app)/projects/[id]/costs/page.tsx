@@ -13,7 +13,7 @@ import { num, pct, sar } from "@/lib/format";
 import { scenarioAssumptions } from "@/lib/results";
 import { costBuildUp } from "@/lib/series";
 import { cn } from "@/lib/utils";
-import { irrelevantMetric } from "@/lib/changes";
+import { componentsOf, irrelevantMetric } from "@/lib/changes";
 import { unitWords } from "@/lib/data/projects";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -25,13 +25,14 @@ export default function CostsPage() {
   const a = scenarioAssumptions(project, active);
   const m = result.metrics;
   const gfa = a.development.gfa;
-  const lines = costBuildUp(result, gfa);
+  const lines = costBuildUp(result, gfa, a.financing.alGharbiahEquity + a.financing.otherInvestorEquity);
   const baseLines = Object.fromEntries(costBuildUp(baseRes, project.baseAssumptions.development.gfa).map((l) => [l.key, l.value]));
   const tdc = lines.reduce((x, y) => x + y.value, 0);
   const maxLine = Math.max(...lines.map((l) => l.value));
   const groups = ["Land", "Hard cost", "Soft cost"] as const;
   const showDelta = !active.isBase;
   const isCorniche = project.engine === "corniche";
+  const comps = componentsOf(project);
 
   // residential price path
   const r = a.residential;
@@ -141,6 +142,7 @@ export default function CostsPage() {
           <Panel title="Cost phasing" description="Annual spend by category (SAR M)">
             <CostPhasingChart r={result} />
           </Panel>
+          {comps.hasResi && (
           <Panel title="Residential pricing path" description="SAR per saleable sqm" badge={<Provenance kind={isCorniche ? "workbook" : "illustrative"} />}>
             <div className="flex h-40 items-end gap-3">
               {pricePath.map((x, i) => (
@@ -165,6 +167,7 @@ export default function CostsPage() {
               </span>
             </div>
           </Panel>
+          )}
         </div>
       </div>
 
@@ -312,6 +315,33 @@ export default function CostsPage() {
               </div>
             </div>
             )}
+          </Panel>
+        ) : !comps.hasResi && comps.hasOffice ? (
+          <Panel title="Office leasing summary" description="Lease-and-hold income asset" badge={<Provenance kind="illustrative" />}>
+            <div className="grid grid-cols-2 gap-4 text-[13px]">
+              <div>
+                <div className="text-muted-foreground">Net lettable area</div>
+                <div className="text-[20px] font-semibold tabular">{num(m.officeNla)} sqm</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Rent (opening year)</div>
+                <div className="text-[20px] font-semibold tabular">SAR {num(a.office.rent)}/sqm</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Occupancy (year 1 → stabilised)</div>
+                <div className="text-[20px] font-semibold tabular">
+                  {pct(a.office.occupancyY1, 0)} → {pct(a.office.occupancyY3, 0)}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Office NOI received (hold)</div>
+                <div className="text-[20px] font-semibold tabular">{sar(m.officeNoi)}</div>
+              </div>
+              <div className="col-span-2">
+                <div className="text-muted-foreground">Exit value at {pct(a.financing.exitCapRate, 2)} cap rate</div>
+                <div className="text-[20px] font-semibold tabular">{sar(m.terminalValue)}</div>
+              </div>
+            </div>
           </Panel>
         ) : (
           <Panel title="Sales summary" description={unitWords(project).many.replace(/^./, (c) => c.toUpperCase())}>
