@@ -59,7 +59,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-full font-semibold tabular",
+        "inline-flex items-center gap-0.5 whitespace-nowrap rounded-full font-semibold tabular",
         size === "xs" ? "h-[18px] px-1.5 text-[10.5px]" : "h-5 px-2 text-[11px]",
         !dark && t === "pos" && "bg-positive/10 text-positive",
         !dark && t === "neg" && "bg-negative/10 text-negative",
