@@ -127,7 +127,7 @@ for (const p of projects) {
     }
     if (!c.hasHotel) { const h = all.split("\n").filter((l) => /\bhotel|\bADR\b|occupancy|RevPAR/i.test(l)); if (h.length) fail(`${tag} ${focus.code}: AI mentions hotel on a project without one: ${h.slice(0, 2).join(" | ").slice(0, 240)}`); }
     if (!c.hasOffice) { const h = all.split("\n").filter((l) => /\boffice rent|office NOI|offices? (?:lease|income)/i.test(l)); if (h.length) fail(`${tag} ${focus.code}: AI mentions offices on a project without them: ${h.slice(0, 2).join(" | ").slice(0, 240)}`); }
-    if (!c.hasResi) { const h = all.split("\n").filter((l) => /off-plan|selling price|residential (?:price|sales)|units? sold/i.test(l)); if (h.length) fail(`${tag} ${focus.code}: AI mentions residential sales on a project without them: ${h.slice(0, 2).join(" | ").slice(0, 240)}`); }
+    if (!c.hasResi) { const h = all.split("\n").filter((l) => /off-plan|selling price|residential (?:price|sales)|units? sold|unit sales|for-sale|apartment|villa|completed-unit|sales value/i.test(l)); if (h.length) fail(`${tag} ${focus.code}: AI mentions residential sales on a project without them: ${h.slice(0, 2).join(" | ").slice(0, 240)}`); }
   }
 }
 
