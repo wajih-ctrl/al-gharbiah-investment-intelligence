@@ -225,14 +225,15 @@ function Builder({
   };
 
   const saveAsNew = () => {
-    const id = createScenario({ projectId: project.id, name: saveAsName.trim() || "New scenario", description: desc, levers, overrides });
+    const description = scenario.isBase || !desc.trim() ? `Stress case built from ${scenario.code} — ${scenario.name}: ${leverSummary(levers, overrides)}.` : desc;
+    const id = createScenario({ projectId: project.id, name: saveAsName.trim() || "New scenario", description, levers, overrides });
     setSaveAsOpen(false);
     toast.success("Saved as a new scenario", { description: "The base case remains locked." });
     router.replace(`/projects/${project.id}/scenarios?s=${id}`, { scroll: false });
   };
 
   const duplicate = () => {
-    const id = createScenario({ projectId: project.id, name: `${name} (copy)`, description: desc, levers, overrides: structuredClone(overrides) });
+    const id = createScenario({ projectId: project.id, name: `${name} (copy)`, description: scenario.isBase ? `Copy of ${scenario.code} — ${scenario.name}.` : desc, levers, overrides: structuredClone(overrides) });
     toast.success("Scenario duplicated", { description: `${name} (copy)` });
     router.replace(`/projects/${project.id}/scenarios?s=${id}`, { scroll: false });
   };
