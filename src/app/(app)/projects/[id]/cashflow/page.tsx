@@ -114,7 +114,14 @@ export default function CashflowPage() {
           <TabsContent value="debt" className="pt-4">
             <DebtCurveChart r={result} />
             <p className="mt-2 text-[12px] text-muted-foreground">
-              Debt peaks at <span className="font-semibold text-navy-900">{sar(m.peakDebt)}</span> in {shortDate(result.dates[peakIdx])}; investor cash flow turns positive in month {isFinite(m.paybackMonth) ? m.paybackMonth : "—"}.
+              {m.peakDebt > 1 ? (
+                <>
+                  Debt peaks at <span className="font-semibold text-navy-900">{sar(m.peakDebt)}</span> in {shortDate(result.dates[peakIdx])};
+                </>
+              ) : (
+                <>No bank debt is drawn: equity and sales collections fund the development;</>
+              )}{" "}
+              investor cash flow turns positive in month {isFinite(m.paybackMonth) ? m.paybackMonth : "—"}.
             </p>
           </TabsContent>
         </Tabs>
@@ -174,7 +181,7 @@ export default function CashflowPage() {
               ["All-in rate", pct(f.saibor + f.margin, 2)],
               ["Arrangement fee", `${pct(f.bankFeePct, 1)} of facility`],
               ["Cash sweep to debt", pct(f.sweepPct, 0)],
-              ["Peak balance", `${sar(m.peakDebt)} · ${shortDate(result.dates[peakIdx])}`],
+              ["Peak balance", m.peakDebt > 1 ? `${sar(m.peakDebt)} · ${shortDate(result.dates[peakIdx])}` : "No debt drawn"],
               ["Loan-to-cost", pct(m.loanToCost, 1)],
               ["Total interest", sar(m.totalInterest)],
             ].map(([k, v]) => (
@@ -184,7 +191,9 @@ export default function CashflowPage() {
               </div>
             ))}
             <p className="pt-2 text-[11.5px] leading-relaxed text-muted-foreground">
-              Interest is capitalised during construction; after completion {pct(f.sweepPct, 0)} of surplus cash repays debt and {pct(1 - f.sweepPct, 0)} is distributed. The final month repays any balance.
+              {m.peakDebt > 1
+                ? `Interest is capitalised during construction; after completion ${pct(f.sweepPct, 0)} of surplus cash repays debt and ${pct(1 - f.sweepPct, 0)} is distributed. The final month repays any balance.`
+                : "In this scenario the facility is not drawn: equity and sales collections cover every month's costs, so no interest is paid and surplus cash is distributed."}
             </p>
           </div>
         </Panel>
