@@ -39,7 +39,7 @@ export const METRICS: Record<string, MetricDef> = {
   peakDebt: { key: "peakDebt", label: "Peak debt", short: "Peak debt", format: "sarM", up: false, help: "Maximum senior debt balance.", cell: "C589" },
   totalInterest: { key: "totalInterest", label: "Interest cost", format: "sarM", up: false, help: "Total interest, largely capitalised during construction.", cell: "C577" },
   loanToCost: { key: "loanToCost", label: "Loan-to-cost", short: "LTC", format: "pct", up: false, help: "Peak debt ÷ total uses.", cell: "L449" },
-  equity: { key: "equity", label: "Equity invested", format: "sarM", up: false, help: "Total equity = land value. For Al Corniche: SAR 255.3M land contributed in kind by the landowner + SAR 100M cash equity (paid to the landowner for the balance of the land)." },
+  equity: { key: "equity", label: "Equity invested", format: "sarM", up: false, help: "Total equity contributed. For Al Corniche it equals the land value: SAR 255.3M land contributed in kind by the landowner + SAR 100M cash equity (paid to the landowner for the balance of the land). For illustrative and new projects it is the land contributed in kind plus the cash equity." },
   incentive: { key: "incentive", label: "Developer incentive", format: "sarM", up: false, help: "20% of value created above the 12% hurdle.", cell: "C598" },
   devMargin: { key: "devMargin", label: "Profit on cost", format: "pct", up: true, help: "Return on cost: (total inflows − total development cost) ÷ total development cost. Not a margin on revenue." },
 };

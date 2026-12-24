@@ -102,10 +102,21 @@ export interface CostLine {
 
 const sarM = (v: number) => `SAR ${(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
 
-/** Land is the project's equity: part contributed in kind by the landowner, part bought with investors' cash equity. */
-export function landEquityLabel(land: number, cashEquity: number) {
-  const cash = Math.min(Math.max(0, cashEquity), land);
-  return cash > 0.5 ? `Land — equity: ${sarM(land - cash)} land in kind + ${sarM(cash)} cash` : "Land value (contributed as equity in kind)";
+/**
+ * Land row label. Two equity structures exist:
+ *  - cash inside the land value (Al Corniche workbook): equity = land; land = land in kind + cash paid to the landowner.
+ *  - cash on top of the land (illustrative / new projects): equity = land in kind + cash, the cash funds development.
+ * `equity` is the model's total equity; when it equals the land value the cash is part of the land.
+ */
+export function landEquityLabel(land: number, cashEquity: number, equity = land) {
+  const cash = Math.max(0, cashEquity);
+  if (cash <= 0.5) return "Land value (contributed as equity in kind)";
+  if (cashInsideLand(land, cash, equity)) return `Land — equity: ${sarM(land - Math.min(cash, land))} land in kind + ${sarM(Math.min(cash, land))} cash`;
+  return `Land — ${sarM(land)} contributed in kind as equity (plus ${sarM(cash)} cash equity)`;
+}
+
+export function cashInsideLand(land: number, cashEquity: number, equity: number) {
+  return Math.abs(equity - land) < Math.max(1, Math.abs(equity - land - cashEquity));
 }
 
 export function costBuildUp(r: ModelResult, gfa: number, cashEquity = 0): CostLine[] {
@@ -114,10 +125,15 @@ export function costBuildUp(r: ModelResult, gfa: number, cashEquity = 0): CostLi
   const rows: CostLine[] = [
     {
       key: "land",
-      label: landEquityLabel(v("land"), cashEquity),
+      label: landEquityLabel(v("land"), cashEquity, s(M.equity)),
       value: v("land"),
       group: "Land",
-      basis: cashEquity > 0.5 ? "SAR/sqm × land area · the cash equity is paid to the landowner for the balance of the land" : "SAR/sqm × land area",
+      basis:
+        cashEquity <= 0.5
+          ? "SAR/sqm × land area"
+          : cashInsideLand(v("land"), cashEquity, s(M.equity))
+            ? "SAR/sqm × land area · the cash equity is paid to the landowner for the balance of the land"
+            : "SAR/sqm × land area · the cash equity is separate and funds development costs",
       cell: "F172",
     },
     { key: "resi", label: "Residential construction", value: v("constructionResi"), group: "Hard cost", basis: "SAR/sqm × residential BUA", cell: "F183" },

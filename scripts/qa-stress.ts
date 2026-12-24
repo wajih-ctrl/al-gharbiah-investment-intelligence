@@ -7,6 +7,7 @@ import { scenarioResult, baseResult } from "../src/lib/results";
 import { drivers, fieldChanges, componentsOf } from "../src/lib/changes";
 import { ask, route, quickInsights, SUGGESTED, type IntentId } from "../src/lib/insights";
 import { tornado, riskRegister, reviewFlags } from "../src/lib/analysis";
+import { costBuildUp } from "../src/lib/series";
 
 const issues: string[] = [];
 const fail = (m: string) => { if (issues.length < 400) issues.push(m); };
@@ -34,6 +35,21 @@ for (const p of projects) {
   const seeded = SEED_SCENARIOS.filter((s) => s.projectId === p.id);
   const scenarios: Scenario[] = seeded.length ? [...seeded] : [mkSc(p, "A", {})];
   const tag = `[${p.name}]`;
+  {
+    // Land / cash equity split on the cost build-up (Costs & Revenue and Reports)
+    const f = p.baseAssumptions.financing, cash = f.alGharbiahEquity + f.otherInvestorEquity;
+    const land = p.baseAssumptions.development.landRate * p.baseAssumptions.development.landArea;
+    const mM = (v: number) => `SAR ${(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
+    const row = costBuildUp(base, p.baseAssumptions.development.gfa, cash).find((l) => l.key === "land")!;
+    if (Math.abs(row.value - land) > 1) fail(`${tag}: land row ${row.value} != land value ${land}`);
+    if (p.engine === "corniche") {
+      if (!row.label.includes("SAR 255.3M land in kind + SAR 100M cash")) fail(`${tag}: Al Corniche land label wrong: ${row.label}`);
+    } else if (cash > 0.5) {
+      if (Math.abs(base.metrics.equity - land - cash) > 1) fail(`${tag}: equity ${base.metrics.equity} != land + cash`);
+      if (!row.label.includes(`${mM(land)} contributed in kind`) || !row.label.includes(`${mM(cash)} cash equity`)) fail(`${tag}: land label should show full land value ${mM(land)} + ${mM(cash)} cash: ${row.label}`);
+      if (row.label.includes(mM(land - cash))) fail(`${tag}: land label deducts cash equity: ${row.label}`);
+    }
+  }
 
   // Extremes of every lever, and random combinations with detailed edits.
   const tests: Scenario[] = [];
